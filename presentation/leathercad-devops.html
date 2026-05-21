@@ -1,0 +1,1437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>LeatherCAD — DevOps &amp; Cloud Infrastructure</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet"/>
+<style>
+/* ===== RESET & BASE ===== */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;font-family:'Inter',sans-serif;background:#0a0a1a;color:#e0e0e0}
+
+/* ===== CSS VARIABLES ===== */
+:root{
+  --bg-primary:#0a0a1a;--bg-secondary:#1a1a2e;--bg-card:rgba(255,255,255,0.04);
+  --cyan:#00d4ff;--green:#00ff88;--orange:#ff6b35;--purple:#8b5cf6;--pink:#f472b6;
+  --docker:#2496ED;--jenkins:#D24939;--k8s:#326CE5;--terraform:#7B42BC;
+  --prometheus:#E6522C;--grafana:#F46800;--aws:#FF9900;
+  --react:#61DAFB;--node:#339933;--express:#fff;--mongodb:#47A248;--threejs:#fff;
+  --text-primary:#f0f0f0;--text-secondary:#a0a0b0;
+  --glow-cyan:0 0 20px rgba(0,212,255,0.3);--glow-green:0 0 20px rgba(0,255,136,0.3);
+  --glow-purple:0 0 20px rgba(139,92,246,0.3);--glow-orange:0 0 20px rgba(255,107,53,0.3);
+  --transition-speed:0.6s;
+}
+
+/* ===== PROGRESS BAR ===== */
+#progress-bar{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--cyan),var(--green),var(--purple));z-index:1000;transition:width 0.4s ease;box-shadow:0 0 12px var(--cyan)}
+
+/* ===== SLIDE COUNTER ===== */
+#slide-counter{position:fixed;top:16px;right:24px;font-size:14px;font-weight:600;color:var(--text-secondary);z-index:1000;letter-spacing:1px}
+
+/* ===== NAVIGATION ARROWS ===== */
+.nav-arrow{position:fixed;top:50%;transform:translateY(-50%);z-index:999;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);color:#fff;width:48px;height:48px;border-radius:50%;cursor:pointer;font-size:20px;display:flex;align-items:center;justify-content:center;transition:all 0.3s;backdrop-filter:blur(8px)}
+.nav-arrow:hover{background:rgba(0,212,255,0.15);border-color:var(--cyan);box-shadow:var(--glow-cyan)}
+#nav-prev{left:20px}
+#nav-next{right:20px}
+
+/* ===== DOTS ===== */
+#dots-container{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);display:flex;gap:10px;z-index:1000}
+.dot{width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,0.15);cursor:pointer;transition:all 0.3s;border:1px solid rgba(255,255,255,0.1)}
+.dot.active{background:var(--cyan);box-shadow:var(--glow-cyan);transform:scale(1.3)}
+
+/* ===== SLIDES CONTAINER ===== */
+#slides-wrapper{display:flex;width:100%;height:100%;transition:transform var(--transition-speed) cubic-bezier(0.4,0,0.2,1)}
+.slide{min-width:100%;width:100%;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:60px 80px;position:relative;overflow:hidden}
+
+/* ===== BACKGROUND MESH ===== */
+.slide::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 20% 50%,rgba(0,212,255,0.06) 0%,transparent 50%),radial-gradient(ellipse at 80% 20%,rgba(139,92,246,0.06) 0%,transparent 50%),radial-gradient(ellipse at 60% 80%,rgba(0,255,136,0.04) 0%,transparent 50%);pointer-events:none}
+
+/* ===== PARTICLE CANVAS ===== */
+#particles-canvas{position:fixed;inset:0;z-index:0;pointer-events:none}
+
+/* ===== TYPOGRAPHY ===== */
+.slide-title{font-size:clamp(28px,3.5vw,44px);font-weight:800;background:linear-gradient(135deg,var(--cyan),var(--purple));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-bottom:8px;text-align:center;line-height:1.2}
+.slide-subtitle{font-size:clamp(14px,1.5vw,18px);color:var(--text-secondary);margin-bottom:30px;text-align:center;font-weight:400;letter-spacing:0.5px}
+
+/* ===== ANIMATE IN ===== */
+.animate-in{opacity:0;transform:translateY(30px);transition:opacity 0.6s ease, transform 0.6s ease}
+.slide.active .animate-in{opacity:1;transform:translateY(0)}
+.slide.active .animate-in.d1{transition-delay:0.1s}
+.slide.active .animate-in.d2{transition-delay:0.2s}
+.slide.active .animate-in.d3{transition-delay:0.3s}
+.slide.active .animate-in.d4{transition-delay:0.4s}
+.slide.active .animate-in.d5{transition-delay:0.5s}
+.slide.active .animate-in.d6{transition-delay:0.6s}
+.slide.active .animate-in.d7{transition-delay:0.7s}
+
+/* ===== BADGE ===== */
+.badge{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:20px;font-size:12px;font-weight:600;letter-spacing:0.5px;border:1px solid rgba(255,255,255,0.1)}
+.badge-docker{background:rgba(36,150,237,0.15);color:var(--docker);border-color:rgba(36,150,237,0.3)}
+.badge-jenkins{background:rgba(210,73,57,0.15);color:var(--jenkins);border-color:rgba(210,73,57,0.3)}
+.badge-k8s{background:rgba(50,108,229,0.15);color:var(--k8s);border-color:rgba(50,108,229,0.3)}
+.badge-terraform{background:rgba(123,66,188,0.15);color:var(--terraform);border-color:rgba(123,66,188,0.3)}
+.badge-prometheus{background:rgba(230,82,44,0.15);color:var(--prometheus);border-color:rgba(230,82,44,0.3)}
+.badge-grafana{background:rgba(244,104,0,0.15);color:var(--grafana);border-color:rgba(244,104,0,0.3)}
+.badge-aws{background:rgba(255,153,0,0.12);color:var(--aws);border-color:rgba(255,153,0,0.3)}
+.badge-react{background:rgba(97,218,251,0.12);color:var(--react);border-color:rgba(97,218,251,0.3)}
+.badge-node{background:rgba(51,153,51,0.15);color:var(--node);border-color:rgba(51,153,51,0.3)}
+.badge-mongo{background:rgba(71,162,72,0.15);color:var(--mongodb);border-color:rgba(71,162,72,0.3)}
+.badge-generic{background:rgba(255,255,255,0.05);color:var(--text-secondary);border-color:rgba(255,255,255,0.1)}
+
+/* ===== CARDS ===== */
+.card{background:var(--bg-card);border:1px solid rgba(255,255,255,0.06);border-radius:12px;padding:20px 24px;backdrop-filter:blur(10px);transition:all 0.3s}
+.card:hover{border-color:rgba(0,212,255,0.2);box-shadow:0 4px 30px rgba(0,0,0,0.3)}
+.card-title{font-size:14px;font-weight:700;margin-bottom:6px;color:var(--text-primary)}
+.card-text{font-size:12px;color:var(--text-secondary);line-height:1.6}
+
+/* ===== DIAGRAM BOX ===== */
+.dbox{display:flex;align-items:center;justify-content:center;text-align:center;padding:12px 18px;border-radius:10px;font-size:12px;font-weight:600;position:relative;border:1px solid;min-width:100px;transition:all 0.3s}
+.dbox-sm{padding:8px 12px;font-size:11px;border-radius:8px;min-width:70px}
+
+/* ===== ARROW ===== */
+.arrow-right{width:40px;height:2px;background:linear-gradient(90deg,var(--cyan),transparent);position:relative;flex-shrink:0}
+.arrow-right::after{content:'';position:absolute;right:0;top:-4px;border-left:8px solid var(--cyan);border-top:5px solid transparent;border-bottom:5px solid transparent}
+.arrow-down{width:2px;height:30px;background:linear-gradient(180deg,var(--cyan),transparent);position:relative;margin:0 auto}
+.arrow-down::after{content:'';position:absolute;bottom:0;left:-4px;border-top:8px solid var(--cyan);border-left:5px solid transparent;border-right:5px solid transparent}
+
+/* ===== GLOW BOX ===== */
+.glow-box{box-shadow:0 0 20px rgba(0,212,255,0.15),inset 0 1px 0 rgba(255,255,255,0.05)}
+
+/* ===== GRID LAYOUTS ===== */
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:20px;width:100%}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;width:100%}
+.grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;width:100%}
+
+/* ===== CODE BLOCK ===== */
+.code-block{background:#0d1117;border:1px solid rgba(255,255,255,0.08);border-radius:8px;padding:14px 18px;font-family:'Courier New',monospace;font-size:11px;line-height:1.7;color:#c9d1d9;overflow-x:auto;white-space:pre}
+.code-keyword{color:#ff7b72}
+.code-string{color:#a5d6ff}
+.code-comment{color:#8b949e}
+
+/* ===== PIPELINE ===== */
+.pipeline-stage{display:flex;flex-direction:column;align-items:center;gap:8px;flex:1}
+.pipeline-icon{width:56px;height:56px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;border:2px solid;transition:all 0.5s}
+.pipeline-label{font-size:11px;font-weight:600;text-align:center;color:var(--text-secondary)}
+.pipeline-connector{width:50px;height:2px;margin-top:28px;flex-shrink:0}
+
+/* ===== TABLE ===== */
+.data-table{width:100%;border-collapse:collapse;font-size:12px}
+.data-table th{background:rgba(0,212,255,0.08);color:var(--cyan);font-weight:600;padding:10px 14px;text-align:left;border-bottom:1px solid rgba(0,212,255,0.15)}
+.data-table td{padding:8px 14px;border-bottom:1px solid rgba(255,255,255,0.04);color:var(--text-secondary)}
+.data-table tr:hover td{background:rgba(255,255,255,0.02)}
+
+/* ===== GAUGE / METRIC ===== */
+.metric-card{background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:16px;text-align:center}
+.metric-value{font-size:28px;font-weight:800;margin:6px 0}
+.metric-label{font-size:11px;color:var(--text-secondary);text-transform:uppercase;letter-spacing:1px}
+
+/* ===== SECURITY LAYER ===== */
+.sec-layer{border-radius:14px;padding:16px;display:flex;align-items:center;gap:14px;border:1px solid}
+.sec-icon{width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+
+/* ===== SLIDE 1 SPECIAL ===== */
+.hero-title{font-size:clamp(36px,5vw,64px);font-weight:900;background:linear-gradient(135deg,#00d4ff 0%,#8b5cf6 50%,#00ff88 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;line-height:1.1;text-align:center;margin-bottom:12px}
+.hero-subtitle{font-size:clamp(16px,2vw,22px);color:var(--text-secondary);text-align:center;font-weight:400;margin-bottom:36px;letter-spacing:1px}
+.hero-meta{font-size:13px;color:rgba(255,255,255,0.35);margin-top:20px;text-align:center}
+
+.tech-badges-row{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:10px}
+.tech-badge-large{display:flex;align-items:center;gap:8px;padding:10px 20px;border-radius:12px;font-size:13px;font-weight:600;border:1px solid;transition:all 0.3s;cursor:default}
+.tech-badge-large:hover{transform:translateY(-3px)}
+
+/* ===== CHECKMARK LIST ===== */
+.check-list{list-style:none;display:flex;flex-direction:column;gap:10px}
+.check-list li{display:flex;align-items:flex-start;gap:10px;font-size:13px;color:var(--text-secondary);line-height:1.5}
+.check-icon{color:var(--green);font-weight:700;flex-shrink:0;font-size:16px}
+
+/* ===== ROADMAP ===== */
+.roadmap-item{display:flex;align-items:center;gap:12px;padding:10px 16px;border-radius:8px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);font-size:13px;color:var(--text-secondary)}
+.roadmap-icon{font-size:18px;flex-shrink:0}
+
+/* ===== THANK YOU ===== */
+.thankyou{font-size:clamp(24px,3vw,40px);font-weight:800;background:linear-gradient(135deg,var(--cyan),var(--green));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-top:24px}
+
+/* ===== SCALE ANIMATION ===== */
+@keyframes scaleIn{from{transform:scale(0.8);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes float{0%,100%{transform:translateY(0px)}50%{transform:translateY(-8px)}}
+@keyframes pulse{0%,100%{opacity:0.6}50%{opacity:1}}
+@keyframes slideRight{from{width:0}to{width:100%}}
+@keyframes glowPulse{0%,100%{box-shadow:0 0 5px rgba(0,212,255,0.3)}50%{box-shadow:0 0 25px rgba(0,212,255,0.6)}}
+@keyframes dash{to{stroke-dashoffset:0}}
+
+.float-anim{animation:float 4s ease-in-out infinite}
+.pulse-anim{animation:pulse 2s ease-in-out infinite}
+
+/* ===== SCROLL WITHIN SLIDE ===== */
+.slide-content{width:100%;max-width:1100px;max-height:calc(100vh - 120px);overflow-y:auto;overflow-x:hidden;z-index:1;scrollbar-width:thin;scrollbar-color:rgba(0,212,255,0.3) transparent;padding:10px 5px}
+.slide-content::-webkit-scrollbar{width:4px}
+.slide-content::-webkit-scrollbar-track{background:transparent}
+.slide-content::-webkit-scrollbar-thumb{background:rgba(0,212,255,0.3);border-radius:4px}
+
+/* ===== PIPELINE ANIMATION ===== */
+.slide.active .pipeline-stage .pipeline-icon{animation:scaleIn 0.5s ease forwards}
+.slide.active .pipeline-stage:nth-child(1) .pipeline-icon{animation-delay:0.1s}
+.slide.active .pipeline-stage:nth-child(2) .pipeline-icon{animation-delay:0.3s}
+.slide.active .pipeline-stage:nth-child(3) .pipeline-icon{animation-delay:0.5s}
+.slide.active .pipeline-stage:nth-child(4) .pipeline-icon{animation-delay:0.7s}
+.slide.active .pipeline-stage:nth-child(5) .pipeline-icon{animation-delay:0.9s}
+
+/* ===== PRINT ===== */
+@media print{
+  body{background:#fff;color:#222}
+  .slide{page-break-after:always;min-height:100vh;padding:40px}
+  #progress-bar,#slide-counter,.nav-arrow,#dots-container,#particles-canvas{display:none!important}
+  .slide-title,.hero-title{-webkit-text-fill-color:#222;color:#222}
+  .badge,.tech-badge-large{border:1px solid #ccc;color:#333}
+  .card,.metric-card,.dbox{background:#f5f5f5;border:1px solid #ddd}
+  .slide::before{display:none}
+  #slides-wrapper{display:block;transform:none!important}
+  .slide{display:flex!important}
+  .animate-in{opacity:1!important;transform:none!important}
+}
+
+/* ===== RESPONSIVE ===== */
+@media(max-width:900px){
+  .slide{padding:40px 30px}
+  .grid-2,.grid-3,.grid-4{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<!-- Progress Bar -->
+<div id="progress-bar" style="width:8.33%"></div>
+
+<!-- Slide Counter -->
+<div id="slide-counter">1 / 12</div>
+
+<!-- Navigation Arrows -->
+<button class="nav-arrow" id="nav-prev" onclick="prevSlide()" aria-label="Previous slide">&#10094;</button>
+<button class="nav-arrow" id="nav-next" onclick="nextSlide()" aria-label="Next slide">&#10095;</button>
+
+<!-- Dots -->
+<div id="dots-container"></div>
+
+<!-- Particle Canvas -->
+<canvas id="particles-canvas"></canvas>
+
+<!-- ===== SLIDES ===== -->
+<div id="slides-wrapper">
+
+<!-- ======================== SLIDE 1: TITLE ======================== -->
+<div class="slide active" data-slide="0">
+  <div class="slide-content" style="display:flex;flex-direction:column;align-items:center;justify-content:center">
+    <!-- Decorative top line -->
+    <div class="animate-in d1" style="width:60px;height:3px;background:linear-gradient(90deg,var(--cyan),var(--purple));border-radius:2px;margin-bottom:28px"></div>
+
+    <div class="animate-in d2 hero-title">LeatherCAD</div>
+    <div class="animate-in d3" style="font-size:clamp(14px,2vw,20px);font-weight:700;color:var(--text-primary);margin-bottom:6px;text-align:center;letter-spacing:2px">DevOps &amp; Cloud Infrastructure</div>
+    <div class="animate-in d3 hero-subtitle">Enterprise-Grade CI/CD, Containerization &amp; Monitoring</div>
+
+    <div class="animate-in d4 tech-badges-row">
+      <div class="tech-badge-large badge-docker" style="animation:float 3s ease-in-out infinite">
+        <svg width="20" height="16" viewBox="0 0 24 18"><rect x="1" y="10" width="5" height="4" rx="0.5" fill="#2496ED" opacity="0.6"/><rect x="7" y="10" width="5" height="4" rx="0.5" fill="#2496ED" opacity="0.7"/><rect x="13" y="10" width="5" height="4" rx="0.5" fill="#2496ED" opacity="0.8"/><rect x="7" y="5" width="5" height="4" rx="0.5" fill="#2496ED" opacity="0.7"/><rect x="13" y="5" width="5" height="4" rx="0.5" fill="#2496ED" opacity="0.8"/><rect x="13" y="0" width="5" height="4" rx="0.5" fill="#2496ED" opacity="0.9"/><path d="M0 12c0 0 2-2 6-2s6 0 12-1c3-0.5 4-3 4-4s-1-2-2-2c-1.5 0-2.5 1-2 3" stroke="#2496ED" fill="none" stroke-width="1.5"/></svg>
+        Docker
+      </div>
+      <div class="tech-badge-large badge-jenkins" style="animation:float 3s ease-in-out 0.2s infinite">
+        <svg width="16" height="18" viewBox="0 0 16 18"><circle cx="8" cy="7" r="6" fill="none" stroke="#D24939" stroke-width="1.5"/><path d="M8 1v12M4 5l4 4 4-4" stroke="#D24939" stroke-width="1.5" fill="none"/><rect x="5" y="14" width="6" height="3" rx="1" fill="#D24939" opacity="0.5"/></svg>
+        Jenkins
+      </div>
+      <div class="tech-badge-large badge-k8s" style="animation:float 3s ease-in-out 0.4s infinite">
+        <svg width="18" height="18" viewBox="0 0 18 18"><polygon points="9,1 16,5 16,13 9,17 2,13 2,5" fill="none" stroke="#326CE5" stroke-width="1.5"/><circle cx="9" cy="9" r="2.5" fill="#326CE5" opacity="0.5"/><line x1="9" y1="1" x2="9" y2="6.5" stroke="#326CE5" stroke-width="1" opacity="0.6"/><line x1="16" y1="5" x2="11.5" y2="8" stroke="#326CE5" stroke-width="1" opacity="0.6"/><line x1="16" y1="13" x2="11.5" y2="10" stroke="#326CE5" stroke-width="1" opacity="0.6"/><line x1="9" y1="17" x2="9" y2="11.5" stroke="#326CE5" stroke-width="1" opacity="0.6"/><line x1="2" y1="13" x2="6.5" y2="10" stroke="#326CE5" stroke-width="1" opacity="0.6"/><line x1="2" y1="5" x2="6.5" y2="8" stroke="#326CE5" stroke-width="1" opacity="0.6"/></svg>
+        Kubernetes
+      </div>
+      <div class="tech-badge-large badge-terraform" style="animation:float 3s ease-in-out 0.6s infinite">
+        <svg width="16" height="18" viewBox="0 0 16 18"><polygon points="5.5,1 10.5,3.5 10.5,8.5 5.5,6" fill="#7B42BC" opacity="0.7"/><polygon points="11,4 16,6.5 16,11.5 11,9" fill="#7B42BC" opacity="0.9"/><polygon points="0,4 5,6.5 5,11.5 0,9" fill="#7B42BC" opacity="0.5"/><polygon points="5.5,12 10.5,9.5 10.5,14.5 5.5,17" fill="#7B42BC" opacity="0.8"/></svg>
+        Terraform
+      </div>
+      <div class="tech-badge-large badge-prometheus" style="animation:float 3s ease-in-out 0.8s infinite">
+        <svg width="16" height="18" viewBox="0 0 16 18"><circle cx="8" cy="9" r="7" fill="none" stroke="#E6522C" stroke-width="1.3"/><circle cx="8" cy="9" r="2" fill="#E6522C" opacity="0.6"/><path d="M8 2v5M8 12v4M2 9h4M10 9h4" stroke="#E6522C" stroke-width="1.2"/></svg>
+        Prometheus
+      </div>
+      <div class="tech-badge-large badge-grafana" style="animation:float 3s ease-in-out 1s infinite">
+        <svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="none" stroke="#F46800" stroke-width="1.3"/><circle cx="8" cy="8" r="3" fill="none" stroke="#F46800" stroke-width="1"/><circle cx="8" cy="8" r="1" fill="#F46800"/><line x1="8" y1="1" x2="8" y2="3" stroke="#F46800" stroke-width="1.2"/><line x1="8" y1="13" x2="8" y2="15" stroke="#F46800" stroke-width="1.2"/></svg>
+        Grafana
+      </div>
+    </div>
+
+    <div class="animate-in d6 hero-meta">Presented by <strong style="color:var(--cyan)">LeatherCAD Team</strong> &nbsp;|&nbsp; May 2026</div>
+  </div>
+</div>
+
+<!-- ======================== SLIDE 2: PROJECT OVERVIEW ======================== -->
+<div class="slide" data-slide="1">
+  <div class="slide-content">
+    <div class="slide-title animate-in">Project Overview</div>
+    <div class="slide-subtitle animate-in d1">MERN Stack E-Commerce Platform for Custom Leather Products</div>
+
+    <div class="grid-2 animate-in d2" style="margin-bottom:24px">
+      <div class="card" style="border-left:3px solid var(--cyan)">
+        <div class="card-title" style="color:var(--cyan)">🎨 3D Product Customizer</div>
+        <div class="card-text">Interactive Three.js-powered 3D viewer for real-time leather product customization with textures, colors, and engraving preview</div>
+      </div>
+      <div class="card" style="border-left:3px solid var(--purple)">
+        <div class="card-title" style="color:var(--purple)">🤖 AI Design Assistant</div>
+        <div class="card-text">Gemini AI-powered design assistant that generates leather product designs, suggests styles, and provides personalized recommendations</div>
+      </div>
+      <div class="card" style="border-left:3px solid var(--green)">
+        <div class="card-title" style="color:var(--green)">📊 Admin Dashboard</div>
+        <div class="card-text">Comprehensive admin panel for order management, product catalog, analytics, user management, and inventory tracking</div>
+      </div>
+      <div class="card" style="border-left:3px solid var(--orange)">
+        <div class="card-title" style="color:var(--orange)">🔐 Role-Based Access</div>
+        <div class="card-text">Clerk Auth integration with role-based access control: Admin, Seller, Customer roles with fine-grained permissions</div>
+      </div>
+    </div>
+
+    <div class="animate-in d3" style="margin-bottom:10px;font-size:13px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;letter-spacing:2px;text-align:center">Technology Stack</div>
+
+    <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center" class="animate-in d4">
+      <span class="badge badge-react">
+        <svg width="14" height="14" viewBox="0 0 14 14"><ellipse cx="7" cy="7" rx="6" ry="2.5" fill="none" stroke="#61DAFB" stroke-width="0.8"/><ellipse cx="7" cy="7" rx="6" ry="2.5" fill="none" stroke="#61DAFB" stroke-width="0.8" transform="rotate(60,7,7)"/><ellipse cx="7" cy="7" rx="6" ry="2.5" fill="none" stroke="#61DAFB" stroke-width="0.8" transform="rotate(120,7,7)"/><circle cx="7" cy="7" r="1" fill="#61DAFB"/></svg>
+        React 18
+      </span>
+      <span class="badge badge-node">
+        <svg width="12" height="14" viewBox="0 0 12 14"><polygon points="6,0 12,3.5 12,10.5 6,14 0,10.5 0,3.5" fill="none" stroke="#339933" stroke-width="1"/></svg>
+        Node.js
+      </span>
+      <span class="badge badge-generic" style="color:#fff;border-color:rgba(255,255,255,0.2)">⚡ Express</span>
+      <span class="badge badge-mongo">
+        <svg width="10" height="16" viewBox="0 0 10 16"><path d="M5 0C5 0 2 4 2 8s1.5 6 3 7v1h0v-1c1.5-1 3-3 3-7S5 0 5 0z" fill="#47A248" opacity="0.7"/></svg>
+        MongoDB
+      </span>
+      <span class="badge badge-generic" style="color:#fff;border-color:rgba(255,255,255,0.2)">
+        <svg width="14" height="14" viewBox="0 0 14 14"><rect x="1" y="1" width="12" height="12" rx="2" fill="none" stroke="#fff" stroke-width="1" opacity="0.6"/><text x="7" y="10" text-anchor="middle" font-size="7" fill="#fff" font-weight="700">3D</text></svg>
+        Three.js
+      </span>
+      <span class="badge badge-generic" style="color:var(--purple);border-color:rgba(139,92,246,0.3)">🔑 Clerk Auth</span>
+      <span class="badge badge-generic" style="color:var(--orange);border-color:rgba(255,107,53,0.3)">🎨 Tailwind CSS</span>
+      <span class="badge badge-generic" style="color:var(--green);border-color:rgba(0,255,136,0.3)">📦 Vite</span>
+    </div>
+
+    <!-- Mini architecture preview -->
+    <div class="animate-in d5" style="margin-top:24px;display:flex;align-items:center;justify-content:center;gap:16px;flex-wrap:wrap">
+      <div class="dbox" style="background:rgba(97,218,251,0.1);border-color:rgba(97,218,251,0.3);color:var(--react)">React Frontend</div>
+      <div class="arrow-right" style="width:30px"></div>
+      <div class="dbox" style="background:rgba(51,153,51,0.1);border-color:rgba(51,153,51,0.3);color:var(--node)">Express API</div>
+      <div class="arrow-right" style="width:30px"></div>
+      <div class="dbox" style="background:rgba(71,162,72,0.1);border-color:rgba(71,162,72,0.3);color:var(--mongodb)">MongoDB Atlas</div>
+    </div>
+  </div>
+</div>
+
+<!-- ======================== SLIDE 3: SYSTEM ARCHITECTURE ======================== -->
+<div class="slide" data-slide="2">
+  <div class="slide-content">
+    <div class="slide-title animate-in">System Architecture</div>
+    <div class="slide-subtitle animate-in d1">Full-Stack Cloud-Native Architecture on AWS</div>
+
+    <div class="animate-in d2" style="width:100%;position:relative">
+      <!-- Architecture Diagram -->
+      <svg width="100%" viewBox="0 0 960 420" style="max-width:960px;margin:0 auto;display:block">
+        <defs>
+          <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#00d4ff" stop-opacity="0.15"/><stop offset="100%" stop-color="#8b5cf6" stop-opacity="0.08"/></linearGradient>
+          <linearGradient id="g2" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#00d4ff"/><stop offset="100%" stop-color="#8b5cf6"/></linearGradient>
+          <linearGradient id="g3" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#00ff88"/><stop offset="100%" stop-color="#00d4ff"/></linearGradient>
+          <filter id="glow"><feGaussianBlur stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+          <marker id="arrowhead" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#00d4ff" opacity="0.8"/></marker>
+          <marker id="arrowgreen" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#00ff88" opacity="0.8"/></marker>
+        </defs>
+
+        <!-- AWS Cloud boundary -->
+        <rect x="200" y="10" width="740" height="400" rx="16" fill="url(#g1)" stroke="rgba(255,153,0,0.25)" stroke-width="1.5" stroke-dasharray="8,4"/>
+        <text x="220" y="36" fill="#FF9900" font-size="12" font-weight="700" font-family="Inter">☁ AWS Cloud</text>
+
+        <!-- VPC -->
+        <rect x="280" y="55" width="640" height="340" rx="12" fill="rgba(139,92,246,0.05)" stroke="rgba(139,92,246,0.2)" stroke-width="1" stroke-dasharray="6,3"/>
+        <text x="300" y="76" fill="#8b5cf6" font-size="11" font-weight="600" font-family="Inter">VPC 10.0.0.0/16</text>
+
+        <!-- Client -->
+        <rect x="20" y="160" width="120" height="55" rx="10" fill="rgba(0,212,255,0.08)" stroke="rgba(0,212,255,0.4)" stroke-width="1.5"/>
+        <text x="80" y="183" text-anchor="middle" fill="#00d4ff" font-size="12" font-weight="700" font-family="Inter">🌐 Client</text>
+        <text x="80" y="200" text-anchor="middle" fill="#a0a0b0" font-size="9" font-family="Inter">Browser</text>
+
+        <!-- ALB -->
+        <rect x="220" y="155" width="120" height="65" rx="10" fill="rgba(255,153,0,0.1)" stroke="rgba(255,153,0,0.4)" stroke-width="1.5"/>
+        <text x="280" y="180" text-anchor="middle" fill="#FF9900" font-size="11" font-weight="700" font-family="Inter">⚖ ALB</text>
+        <text x="280" y="196" text-anchor="middle" fill="#a0a0b0" font-size="9" font-family="Inter">Ingress Controller</text>
+        <text x="280" y="210" text-anchor="middle" fill="#a0a0b0" font-size="8" font-family="Inter">SSL Termination</text>
+
+        <!-- Frontend Container -->
+        <rect x="410" y="90" width="150" height="70" rx="10" fill="rgba(36,150,237,0.1)" stroke="rgba(36,150,237,0.4)" stroke-width="1.5"/>
+        <text x="485" y="115" text-anchor="middle" fill="#2496ED" font-size="11" font-weight="700" font-family="Inter">🐳 Frontend</text>
+        <text x="485" y="132" text-anchor="middle" fill="#a0a0b0" font-size="9" font-family="Inter">React + Nginx</text>
+        <text x="485" y="148" text-anchor="middle" fill="#61DAFB" font-size="8" font-family="Inter">Port 80</text>
+
+        <!-- Backend Container -->
+        <rect x="410" y="215" width="150" height="70" rx="10" fill="rgba(36,150,237,0.1)" stroke="rgba(36,150,237,0.4)" stroke-width="1.5"/>
+        <text x="485" y="240" text-anchor="middle" fill="#2496ED" font-size="11" font-weight="700" font-family="Inter">🐳 Backend</text>
+        <text x="485" y="257" text-anchor="middle" fill="#a0a0b0" font-size="9" font-family="Inter">Express API</text>
+        <text x="485" y="273" text-anchor="middle" fill="#339933" font-size="8" font-family="Inter">Port 5000</text>
+
+        <!-- MongoDB -->
+        <rect x="660" y="200" width="140" height="65" rx="10" fill="rgba(71,162,72,0.1)" stroke="rgba(71,162,72,0.4)" stroke-width="1.5"/>
+        <text x="730" y="225" text-anchor="middle" fill="#47A248" font-size="11" font-weight="700" font-family="Inter">🍃 MongoDB</text>
+        <text x="730" y="242" text-anchor="middle" fill="#a0a0b0" font-size="9" font-family="Inter">Atlas Cluster</text>
+        <text x="730" y="256" text-anchor="middle" fill="#a0a0b0" font-size="8" font-family="Inter">M10 Replica Set</text>
+
+        <!-- ECR -->
+        <rect x="660" y="90" width="140" height="60" rx="10" fill="rgba(255,153,0,0.08)" stroke="rgba(255,153,0,0.3)" stroke-width="1.5"/>
+        <text x="730" y="115" text-anchor="middle" fill="#FF9900" font-size="11" font-weight="700" font-family="Inter">📦 ECR</text>
+        <text x="730" y="132" text-anchor="middle" fill="#a0a0b0" font-size="9" font-family="Inter">Container Registry</text>
+        <text x="730" y="143" text-anchor="middle" fill="#a0a0b0" font-size="8" font-family="Inter">frontend + backend</text>
+
+        <!-- Prometheus -->
+        <rect x="410" y="325" width="120" height="50" rx="8" fill="rgba(230,82,44,0.1)" stroke="rgba(230,82,44,0.3)" stroke-width="1"/>
+        <text x="470" y="348" text-anchor="middle" fill="#E6522C" font-size="10" font-weight="600" font-family="Inter">📈 Prometheus</text>
+        <text x="470" y="364" text-anchor="middle" fill="#a0a0b0" font-size="8" font-family="Inter">Metrics</text>
+
+        <!-- Grafana -->
+        <rect x="570" y="325" width="120" height="50" rx="8" fill="rgba(244,104,0,0.1)" stroke="rgba(244,104,0,0.3)" stroke-width="1"/>
+        <text x="630" y="348" text-anchor="middle" fill="#F46800" font-size="10" font-weight="600" font-family="Inter">📊 Grafana</text>
+        <text x="630" y="364" text-anchor="middle" fill="#a0a0b0" font-size="8" font-family="Inter">Dashboards</text>
+
+        <!-- Arrows -->
+        <line x1="140" y1="187" x2="218" y2="187" stroke="url(#g2)" stroke-width="2" marker-end="url(#arrowhead)" filter="url(#glow)"/>
+        <line x1="340" y1="175" x2="408" y2="130" stroke="url(#g2)" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <line x1="340" y1="195" x2="408" y2="248" stroke="url(#g2)" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <line x1="560" y1="250" x2="658" y2="235" stroke="url(#g3)" stroke-width="1.5" marker-end="url(#arrowgreen)"/>
+        <line x1="560" y1="120" x2="658" y2="118" stroke="rgba(255,153,0,0.4)" stroke-width="1" stroke-dasharray="4,3"/>
+        <line x1="485" y1="285" x2="470" y2="323" stroke="rgba(230,82,44,0.4)" stroke-width="1" marker-end="url(#arrowhead)"/>
+        <line x1="530" y1="350" x2="568" y2="350" stroke="rgba(244,104,0,0.4)" stroke-width="1" marker-end="url(#arrowhead)"/>
+
+        <!-- Labels on arrows -->
+        <text x="170" y="178" fill="#00d4ff" font-size="8" font-family="Inter" opacity="0.8">HTTPS</text>
+        <text x="362" y="140" fill="#00d4ff" font-size="7" font-family="Inter" opacity="0.7">path: /</text>
+        <text x="355" y="225" fill="#00d4ff" font-size="7" font-family="Inter" opacity="0.7">path: /api</text>
+        <text x="590" y="228" fill="#00ff88" font-size="7" font-family="Inter" opacity="0.7">TCP 27017</text>
+      </svg>
+    </div>
+  </div>
+</div>
+
+<!-- ======================== SLIDE 4: DOCKER ======================== -->
+<div class="slide" data-slide="3">
+  <div class="slide-content">
+    <div class="slide-title animate-in">Docker Containerization</div>
+    <div class="slide-subtitle animate-in d1">Multi-Stage Builds &amp; Optimized Container Images</div>
+
+    <div class="grid-2 animate-in d2" style="margin-bottom:20px">
+      <!-- Frontend Dockerfile -->
+      <div>
+        <div style="font-size:12px;font-weight:700;color:var(--cyan);margin-bottom:8px;display:flex;align-items:center;gap:6px">
+          <span class="badge badge-docker" style="padding:4px 10px;font-size:10px">FRONTEND</span>
+          Multi-Stage Build
+        </div>
+        <div class="code-block" style="font-size:10px;line-height:1.6">
+<span class="code-comment"># Stage 1: Build</span>
+<span class="code-keyword">FROM</span> node:18-alpine <span class="code-keyword">AS</span> build
+<span class="code-keyword">WORKDIR</span> /app
+<span class="code-keyword">COPY</span> package*.json ./
+<span class="code-keyword">RUN</span> npm ci
+<span class="code-keyword">COPY</span> . .
+<span class="code-keyword">RUN</span> npm run build
+
+<span class="code-comment"># Stage 2: Serve</span>
+<span class="code-keyword">FROM</span> nginx:alpine
+<span class="code-keyword">COPY</span> --from=build /app/dist /usr/share/nginx/html
+<span class="code-keyword">EXPOSE</span> <span class="code-string">80</span>
+        </div>
+      </div>
+
+      <!-- Backend Dockerfile -->
+      <div>
+        <div style="font-size:12px;font-weight:700;color:var(--green);margin-bottom:8px;display:flex;align-items:center;gap:6px">
+          <span class="badge badge-docker" style="padding:4px 10px;font-size:10px">BACKEND</span>
+          Production Build
+        </div>
+        <div class="code-block" style="font-size:10px;line-height:1.6">
+<span class="code-keyword">FROM</span> node:18-alpine
+<span class="code-keyword">WORKDIR</span> /app
+<span class="code-keyword">COPY</span> package*.json ./
+<span class="code-keyword">RUN</span> npm ci --only=production
+<span class="code-keyword">COPY</span> . .
+<span class="code-keyword">EXPOSE</span> <span class="code-string">5000</span>
+<span class="code-keyword">HEALTHCHECK</span> --interval=30s \
+  CMD wget -qO- http://localhost:5000/health
+<span class="code-keyword">CMD</span> [<span class="code-string">"node"</span>, <span class="code-string">"server.js"</span>]
+        </div>
+      </div>
+    </div>
+
+    <!-- Docker Compose Diagram -->
+    <div class="animate-in d3" style="margin-bottom:14px;font-size:12px;font-weight:700;color:var(--text-secondary);text-transform:uppercase;letter-spacing:2px;text-align:center">Docker Compose Services</div>
+
+    <div class="animate-in d4" style="display:flex;align-items:center;justify-content:center;gap:24px;margin-bottom:20px;flex-wrap:wrap">
+      <div style="border:2px solid rgba(36,150,237,0.3);border-radius:14px;padding:20px;background:rgba(36,150,237,0.05);text-align:center;min-width:180px">
+        <div style="font-size:28px;margin-bottom:6px">🐳</div>
+        <div style="font-size:14px;font-weight:700;color:var(--docker)">Frontend</div>
+        <div style="font-size:10px;color:var(--text-secondary);margin-top:4px">nginx:alpine</div>
+        <div style="font-size:10px;color:var(--text-secondary)">Port: 80 → 80</div>
+        <div style="margin-top:8px;padding:4px 10px;background:rgba(0,255,136,0.1);border-radius:6px;font-size:9px;color:var(--green)">✓ Health Check</div>
+      </div>
+
+      <svg width="60" height="40" viewBox="0 0 60 40"><line x1="0" y1="15" x2="55" y2="15" stroke="var(--cyan)" stroke-width="1.5" stroke-dasharray="4,3"/><line x1="0" y1="25" x2="55" y2="25" stroke="var(--cyan)" stroke-width="1.5" stroke-dasharray="4,3"/><text x="30" y="10" text-anchor="middle" fill="var(--text-secondary)" font-size="7" font-family="Inter">network</text></svg>
+
+      <div style="border:2px solid rgba(36,150,237,0.3);border-radius:14px;padding:20px;background:rgba(36,150,237,0.05);text-align:center;min-width:180px">
+        <div style="font-size:28px;margin-bottom:6px">🐳</div>
+        <div style="font-size:14px;font-weight:700;color:var(--docker)">Backend</div>
+        <div style="font-size:10px;color:var(--text-secondary);margin-top:4px">node:18-alpine</div>
+        <div style="font-size:10px;color:var(--text-secondary)">Port: 5000 → 5000</div>
+        <div style="margin-top:8px;padding:4px 10px;background:rgba(0,255,136,0.1);border-radius:6px;font-size:9px;color:var(--green)">✓ Health Check</div>
+      </div>
+    </div>
+
+    <!-- Key Features -->
+    <div class="grid-4 animate-in d5">
+      <div class="card" style="text-align:center;padding:14px">
+        <div style="font-size:20px;margin-bottom:4px">🏗️</div>
+        <div style="font-size:11px;font-weight:600;color:var(--cyan)">Multi-Stage</div>
+        <div style="font-size:10px;color:var(--text-secondary)">Smaller images</div>
+      </div>
+      <div class="card" style="text-align:center;padding:14px">
+        <div style="font-size:20px;margin-bottom:4px">💉</div>
+        <div style="font-size:11px;font-weight:600;color:var(--green)">Env Injection</div>
+        <div style="font-size:10px;color:var(--text-secondary)">Runtime config</div>
+      </div>
+      <div class="card" style="text-align:center;padding:14px">
+        <div style="font-size:20px;margin-bottom:4px">📦</div>
+        <div style="font-size:11px;font-weight:600;color:var(--orange)">Layer Cache</div>
+        <div style="font-size:10px;color:var(--text-secondary)">Fast rebuilds</div>
+      </div>
+      <div class="card" style="text-align:center;padding:14px">
+        <div style="font-size:20px;margin-bottom:4px">🏥</div>
+        <div style="font-size:11px;font-weight:600;color:var(--purple)">Health Checks</div>
+        <div style="font-size:10px;color:var(--text-secondary)">Auto recovery</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ======================== SLIDE 5: JENKINS CI/CD ======================== -->
+<div class="slide" data-slide="4">
+  <div class="slide-content">
+    <div class="slide-title animate-in">CI/CD Pipeline</div>
+    <div class="slide-subtitle animate-in d1">Jenkins 5-Stage Automated Deployment Pipeline</div>
+
+    <!-- Pipeline Diagram -->
+    <div class="animate-in d2" style="display:flex;align-items:flex-start;justify-content:center;gap:6px;width:100%;margin-bottom:28px;flex-wrap:nowrap;overflow-x:auto;padding:10px 0">
+      <!-- Stage 1 -->
+      <div class="pipeline-stage">
+        <div class="pipeline-icon" style="background:rgba(139,92,246,0.15);border-color:var(--purple);color:var(--purple);opacity:0">
+          <svg width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 12l-3-3M8 12l-3 3M16 12l3-3M16 12l3 3" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="12" r="3" fill="currentColor" opacity="0.4"/></svg>
+        </div>
+        <div class="pipeline-label">1. Checkout<br/><span style="color:var(--purple);font-size:9px">Git Clone</span></div>
+      </div>
+      <div class="pipeline-connector" style="background:linear-gradient(90deg,var(--purple),var(--cyan))"></div>
+
+      <!-- Stage 2 -->
+      <div class="pipeline-stage">
+        <div class="pipeline-icon" style="background:rgba(0,212,255,0.15);border-color:var(--cyan);color:var(--cyan);opacity:0">
+          <svg width="24" height="24" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 12l2 2 4-4" stroke="currentColor" stroke-width="2" fill="none"/></svg>
+        </div>
+        <div class="pipeline-label">2. Test<br/><span style="color:var(--cyan);font-size:9px">npm ci & lint</span></div>
+      </div>
+      <div class="pipeline-connector" style="background:linear-gradient(90deg,var(--cyan),var(--docker))"></div>
+
+      <!-- Stage 3 -->
+      <div class="pipeline-stage">
+        <div class="pipeline-icon" style="background:rgba(36,150,237,0.15);border-color:var(--docker);color:var(--docker);opacity:0">
+          <svg width="24" height="24" viewBox="0 0 24 24"><rect x="3" y="8" width="7" height="5" rx="1" fill="currentColor" opacity="0.3"/><rect x="3" y="15" width="7" height="5" rx="1" fill="currentColor" opacity="0.3"/><rect x="14" y="8" width="7" height="5" rx="1" fill="currentColor" opacity="0.5"/><rect x="14" y="15" width="7" height="5" rx="1" fill="currentColor" opacity="0.5"/><line x1="12" y1="6" x2="12" y2="22" stroke="currentColor" stroke-width="1" stroke-dasharray="2,2"/></svg>
+        </div>
+        <div class="pipeline-label">3. Build<br/><span style="color:var(--docker);font-size:9px">Parallel Images</span></div>
+      </div>
+      <div class="pipeline-connector" style="background:linear-gradient(90deg,var(--docker),var(--aws))"></div>
+
+      <!-- Stage 4 -->
+      <div class="pipeline-stage">
+        <div class="pipeline-icon" style="background:rgba(255,153,0,0.15);border-color:var(--aws);color:var(--aws);opacity:0">
+          <svg width="24" height="24" viewBox="0 0 24 24"><path d="M4 16l8-12 8 12" fill="none" stroke="currentColor" stroke-width="1.5"/><line x1="8" y1="16" x2="16" y2="16" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="12" r="2" fill="currentColor" opacity="0.5"/></svg>
+        </div>
+        <div class="pipeline-label">4. Push ECR<br/><span style="color:var(--aws);font-size:9px">Registry Upload</span></div>
+      </div>
+      <div class="pipeline-connector" style="background:linear-gradient(90deg,var(--aws),var(--green))"></div>
+
+      <!-- Stage 5 -->
+      <div class="pipeline-stage">
+        <div class="pipeline-icon" style="background:rgba(0,255,136,0.15);border-color:var(--green);color:var(--green);opacity:0">
+          <svg width="24" height="24" viewBox="0 0 24 24"><polygon points="12,2 22,7 22,17 12,22 2,17 2,7" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="12" r="3" fill="currentColor" opacity="0.4"/></svg>
+        </div>
+        <div class="pipeline-label">5. Deploy EKS<br/><span style="color:var(--green);font-size:9px">kubectl apply</span></div>
+      </div>
+    </div>
+
+    <!-- Parallel Build Detail -->
+    <div class="animate-in d3" style="margin-bottom:20px">
+      <div style="font-size:12px;font-weight:700;color:var(--text-secondary);text-transform:uppercase;letter-spacing:2px;text-align:center;margin-bottom:12px">Stage 3: Parallel Build Branches</div>
+      <div style="display:flex;justify-content:center;gap:40px;align-items:center">
+        <div class="card" style="text-align:center;border-color:rgba(0,212,255,0.2);padding:14px 20px">
+          <div style="font-size:11px;font-weight:600;color:var(--cyan)">Branch A</div>
+          <div style="font-size:20px;margin:6px 0">🐳</div>
+          <div style="font-size:10px;color:var(--text-secondary)">Frontend Image</div>
+          <div style="font-size:9px;color:var(--docker);margin-top:4px">docker build -f Dockerfile.frontend</div>
+        </div>
+        <div style="font-size:22px;color:var(--text-secondary)">⫽</div>
+        <div class="card" style="text-align:center;border-color:rgba(0,255,136,0.2);padding:14px 20px">
+          <div style="font-size:11px;font-weight:600;color:var(--green)">Branch B</div>
+          <div style="font-size:20px;margin:6px 0">🐳</div>
+          <div style="font-size:10px;color:var(--text-secondary)">Backend Image</div>
+          <div style="font-size:9px;color:var(--docker);margin-top:4px">docker build -f Dockerfile.backend</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pipeline Features -->
+    <div class="grid-3 animate-in d4">
+      <div class="card" style="border-top:2px solid var(--jenkins);padding:14px">
+        <div style="font-size:11px;font-weight:700;color:var(--jenkins)">🔗 GitHub Webhook</div>
+        <div style="font-size:10px;color:var(--text-secondary);margin-top:4px">Auto-trigger on push to main branch via webhook integration</div>
+      </div>
+      <div class="card" style="border-top:2px solid var(--docker);padding:14px">
+        <div style="font-size:11px;font-weight:700;color:var(--docker)">⚡ Parallel Builds</div>
+        <div style="font-size:10px;color:var(--text-secondary);margin-top:4px">Frontend & backend images built simultaneously for faster CI</div>
+      </div>
+      <div class="card" style="border-top:2px solid var(--green);padding:14px">
+        <div style="font-size:11px;font-weight:700;color:var(--green)">🔄 Rolling Deploy</div>
+        <div style="font-size:10px;color:var(--text-secondary);margin-top:4px">Zero-downtime rolling updates with maxUnavailable: 0</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ======================== SLIDE 6: TERRAFORM ======================== -->
+<div class="slide" data-slide="5">
+  <div class="slide-content">
+    <div class="slide-title animate-in">Terraform — Infrastructure as Code</div>
+    <div class="slide-subtitle animate-in d1">AWS Infrastructure Provisioned with Terraform</div>
+
+    <!-- Infrastructure Diagram -->
+    <div class="animate-in d2" style="width:100%">
+      <svg width="100%" viewBox="0 0 900 280" style="max-width:900px;margin:0 auto;display:block">
+        <defs>
+          <linearGradient id="vpcg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="rgba(139,92,246,0.08)"/><stop offset="100%" stop-color="rgba(0,212,255,0.05)"/></linearGradient>
+        </defs>
+
+        <!-- Internet -->
+        <rect x="10" y="110" width="90" height="50" rx="8" fill="rgba(0,212,255,0.08)" stroke="rgba(0,212,255,0.3)" stroke-width="1"/>
+        <text x="55" y="133" text-anchor="middle" fill="#00d4ff" font-size="10" font-weight="600" font-family="Inter">🌐 Internet</text>
+        <text x="55" y="148" text-anchor="middle" fill="#a0a0b0" font-size="8" font-family="Inter">Users</text>
+
+        <!-- VPC -->
+        <rect x="140" y="10" width="740" height="260" rx="12" fill="url(#vpcg)" stroke="rgba(139,92,246,0.25)" stroke-width="1.5"/>
+        <text x="160" y="32" fill="#8b5cf6" font-size="11" font-weight="700" font-family="Inter">VPC: 10.0.0.0/16</text>
+
+        <!-- IGW -->
+        <rect x="155" y="100" width="70" height="45" rx="6" fill="rgba(255,153,0,0.1)" stroke="rgba(255,153,0,0.3)" stroke-width="1"/>
+        <text x="190" y="120" text-anchor="middle" fill="#FF9900" font-size="9" font-weight="600" font-family="Inter">IGW</text>
+        <text x="190" y="135" text-anchor="middle" fill="#a0a0b0" font-size="7" font-family="Inter">Gateway</text>
+
+        <!-- Public Subnets -->
+        <rect x="260" y="45" width="250" height="100" rx="8" fill="rgba(0,255,136,0.04)" stroke="rgba(0,255,136,0.2)" stroke-width="1" stroke-dasharray="5,3"/>
+        <text x="275" y="62" fill="#00ff88" font-size="9" font-weight="600" font-family="Inter">Public Subnets</text>
+        <rect x="275" y="72" width="105" height="58" rx="6" fill="rgba(0,255,136,0.06)" stroke="rgba(0,255,136,0.15)" stroke-width="1"/>
+        <text x="327" y="90" text-anchor="middle" fill="#00ff88" font-size="8" font-weight="600" font-family="Inter">AZ-1a</text>
+        <text x="327" y="102" text-anchor="middle" fill="#a0a0b0" font-size="7" font-family="Inter">10.0.0.0/24</text>
+        <text x="327" y="120" text-anchor="middle" fill="#FF9900" font-size="7" font-family="Inter">ALB + NAT GW</text>
+        <rect x="390" y="72" width="105" height="58" rx="6" fill="rgba(0,255,136,0.06)" stroke="rgba(0,255,136,0.15)" stroke-width="1"/>
+        <text x="442" y="90" text-anchor="middle" fill="#00ff88" font-size="8" font-weight="600" font-family="Inter">AZ-1b</text>
+        <text x="442" y="102" text-anchor="middle" fill="#a0a0b0" font-size="7" font-family="Inter">10.0.1.0/24</text>
+        <text x="442" y="120" text-anchor="middle" fill="#FF9900" font-size="7" font-family="Inter">ALB Target</text>
+
+        <!-- Private Subnets -->
+        <rect x="260" y="160" width="250" height="100" rx="8" fill="rgba(139,92,246,0.04)" stroke="rgba(139,92,246,0.2)" stroke-width="1" stroke-dasharray="5,3"/>
+        <text x="275" y="177" fill="#8b5cf6" font-size="9" font-weight="600" font-family="Inter">Private Subnets</text>
+        <rect x="275" y="187" width="105" height="58" rx="6" fill="rgba(139,92,246,0.06)" stroke="rgba(139,92,246,0.15)" stroke-width="1"/>
+        <text x="327" y="205" text-anchor="middle" fill="#8b5cf6" font-size="8" font-weight="600" font-family="Inter">AZ-1a</text>
+        <text x="327" y="217" text-anchor="middle" fill="#a0a0b0" font-size="7" font-family="Inter">10.0.10.0/24</text>
+        <text x="327" y="233" text-anchor="middle" fill="#326CE5" font-size="7" font-family="Inter">EKS Workers</text>
+        <rect x="390" y="187" width="105" height="58" rx="6" fill="rgba(139,92,246,0.06)" stroke="rgba(139,92,246,0.15)" stroke-width="1"/>
+        <text x="442" y="205" text-anchor="middle" fill="#8b5cf6" font-size="8" font-weight="600" font-family="Inter">AZ-1b</text>
+        <text x="442" y="217" text-anchor="middle" fill="#a0a0b0" font-size="7" font-family="Inter">10.0.11.0/24</text>
+        <text x="442" y="233" text-anchor="middle" fill="#326CE5" font-size="7" font-family="Inter">EKS Workers</text>
+
+        <!-- ECR -->
+        <rect x="560" y="60" width="140" height="55" rx="8" fill="rgba(255,153,0,0.08)" stroke="rgba(255,153,0,0.25)" stroke-width="1"/>
+        <text x="630" y="82" text-anchor="middle" fill="#FF9900" font-size="10" font-weight="600" font-family="Inter">📦 ECR Repos</text>
+        <text x="630" y="98" text-anchor="middle" fill="#a0a0b0" font-size="8" font-family="Inter">frontend / backend</text>
+
+        <!-- EKS -->
+        <rect x="560" y="160" width="140" height="55" rx="8" fill="rgba(50,108,229,0.1)" stroke="rgba(50,108,229,0.3)" stroke-width="1"/>
+        <text x="630" y="182" text-anchor="middle" fill="#326CE5" font-size="10" font-weight="600" font-family="Inter">☸ EKS Cluster</text>
+        <text x="630" y="200" text-anchor="middle" fill="#a0a0b0" font-size="8" font-family="Inter">Managed K8s</text>
+
+        <!-- IAM -->
+        <rect x="740" y="110" width="120" height="55" rx="8" fill="rgba(210,73,57,0.08)" stroke="rgba(210,73,57,0.25)" stroke-width="1"/>
+        <text x="800" y="132" text-anchor="middle" fill="#D24939" font-size="10" font-weight="600" font-family="Inter">🔐 IAM Roles</text>
+        <text x="800" y="148" text-anchor="middle" fill="#a0a0b0" font-size="8" font-family="Inter">Cluster + Node</text>
+
+        <!-- Arrows -->
+        <line x1="100" y1="135" x2="153" y2="125" stroke="rgba(0,212,255,0.4)" stroke-width="1.5"/>
+        <line x1="225" y1="125" x2="258" y2="105" stroke="rgba(0,255,136,0.3)" stroke-width="1"/>
+        <line x1="510" y1="100" x2="558" y2="88" stroke="rgba(255,153,0,0.3)" stroke-width="1"/>
+        <line x1="510" y1="210" x2="558" y2="190" stroke="rgba(50,108,229,0.3)" stroke-width="1"/>
+        <line x1="700" y1="140" x2="738" y2="138" stroke="rgba(210,73,57,0.3)" stroke-width="1"/>
+      </svg>
+    </div>
+
+    <!-- Terraform Files & Workflow -->
+    <div class="grid-2 animate-in d3" style="margin-top:14px">
+      <div>
+        <div style="font-size:11px;font-weight:700;color:var(--terraform);margin-bottom:8px;text-transform:uppercase;letter-spacing:1px">📁 Terraform Files</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px">
+          <div style="font-size:10px;padding:6px 10px;background:rgba(123,66,188,0.08);border-radius:6px;border:1px solid rgba(123,66,188,0.15)"><span style="color:var(--terraform)">main.tf</span> <span style="color:var(--text-secondary)">— Provider</span></div>
+          <div style="font-size:10px;padding:6px 10px;background:rgba(123,66,188,0.08);border-radius:6px;border:1px solid rgba(123,66,188,0.15)"><span style="color:var(--terraform)">vpc.tf</span> <span style="color:var(--text-secondary)">— Network</span></div>
+          <div style="font-size:10px;padding:6px 10px;background:rgba(123,66,188,0.08);border-radius:6px;border:1px solid rgba(123,66,188,0.15)"><span style="color:var(--terraform)">eks.tf</span> <span style="color:var(--text-secondary)">— Cluster</span></div>
+          <div style="font-size:10px;padding:6px 10px;background:rgba(123,66,188,0.08);border-radius:6px;border:1px solid rgba(123,66,188,0.15)"><span style="color:var(--terraform)">ecr.tf</span> <span style="color:var(--text-secondary)">— Registry</span></div>
+          <div style="font-size:10px;padding:6px 10px;background:rgba(123,66,188,0.08);border-radius:6px;border:1px solid rgba(123,66,188,0.15)"><span style="color:var(--terraform)">iam.tf</span> <span style="color:var(--text-secondary)">— Roles</span></div>
+          <div style="font-size:10px;padding:6px 10px;background:rgba(123,66,188,0.08);border-radius:6px;border:1px solid rgba(123,66,188,0.15)"><span style="color:var(--terraform)">variables.tf</span> <span style="color:var(--text-secondary)">— Vars</span></div>
+          <div style="font-size:10px;padding:6px 10px;background:rgba(123,66,188,0.08);border-radius:6px;border:1px solid rgba(123,66,188,0.15)"><span style="color:var(--terraform)">outputs.tf</span> <span style="color:var(--text-secondary)">— Output</span></div>
+          <div style="font-size:10px;padding:6px 10px;background:rgba(123,66,188,0.08);border-radius:6px;border:1px solid rgba(123,66,188,0.15)"><span style="color:var(--terraform)">terraform.tfvars</span> <span style="color:var(--text-secondary)">— Values</span></div>
+        </div>
+      </div>
+
+      <div>
+        <div style="font-size:11px;font-weight:700;color:var(--terraform);margin-bottom:8px;text-transform:uppercase;letter-spacing:1px">⚙ Workflow</div>
+        <div style="display:flex;align-items:center;gap:10px;justify-content:center">
+          <div class="dbox" style="background:rgba(123,66,188,0.12);border-color:rgba(123,66,188,0.4);color:var(--terraform);flex-direction:column;gap:2px;padding:14px">
+            <div style="font-size:18px">📥</div>
+            <div style="font-size:11px;font-weight:700">init</div>
+            <div style="font-size:8px;color:var(--text-secondary)">Providers</div>
+          </div>
+          <div class="arrow-right" style="width:24px;background:linear-gradient(90deg,var(--terraform),transparent)"></div>
+          <div class="dbox" style="background:rgba(123,66,188,0.12);border-color:rgba(123,66,188,0.4);color:var(--terraform);flex-direction:column;gap:2px;padding:14px">
+            <div style="font-size:18px">📋</div>
+            <div style="font-size:11px;font-weight:700">plan</div>
+            <div style="font-size:8px;color:var(--text-secondary)">Preview</div>
+          </div>
+          <div class="arrow-right" style="width:24px;background:linear-gradient(90deg,var(--terraform),transparent)"></div>
+          <div class="dbox" style="background:rgba(123,66,188,0.12);border-color:rgba(123,66,188,0.4);color:var(--terraform);flex-direction:column;gap:2px;padding:14px">
+            <div style="font-size:18px">🚀</div>
+            <div style="font-size:11px;font-weight:700">apply</div>
+            <div style="font-size:8px;color:var(--text-secondary)">Deploy</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ======================== SLIDE 7: KUBERNETES ======================== -->
+<div class="slide" data-slide="6">
+  <div class="slide-content">
+    <div class="slide-title animate-in">Kubernetes Orchestration</div>
+    <div class="slide-subtitle animate-in d1">EKS Cluster with Auto-Scaling &amp; Ingress Routing</div>
+
+    <!-- K8s Cluster Layout -->
+    <div class="animate-in d2" style="width:100%">
+      <svg width="100%" viewBox="0 0 880 310" style="max-width:880px;margin:0 auto;display:block">
+        <!-- Cluster border -->
+        <rect x="10" y="10" width="860" height="290" rx="14" fill="rgba(50,108,229,0.04)" stroke="rgba(50,108,229,0.2)" stroke-width="1.5" stroke-dasharray="8,4"/>
+        <text x="30" y="34" fill="#326CE5" font-size="12" font-weight="700" font-family="Inter">☸ EKS Cluster — Namespace: leathercad</text>
+
+        <!-- Ingress -->
+        <rect x="35" y="110" width="110" height="80" rx="10" fill="rgba(255,153,0,0.1)" stroke="rgba(255,153,0,0.35)" stroke-width="1.5"/>
+        <text x="90" y="138" text-anchor="middle" fill="#FF9900" font-size="10" font-weight="700" font-family="Inter">Ingress</text>
+        <text x="90" y="155" text-anchor="middle" fill="#a0a0b0" font-size="8" font-family="Inter">/ → frontend</text>
+        <text x="90" y="170" text-anchor="middle" fill="#a0a0b0" font-size="8" font-family="Inter">/api → backend</text>
+
+        <!-- Frontend Section -->
+        <rect x="200" y="50" width="290" height="100" rx="10" fill="rgba(0,212,255,0.04)" stroke="rgba(0,212,255,0.2)" stroke-width="1"/>
+        <text x="215" y="70" fill="#00d4ff" font-size="10" font-weight="700" font-family="Inter">Frontend Deployment</text>
+        <!-- Pods -->
+        <rect x="215" y="80" width="60" height="28" rx="6" fill="rgba(0,212,255,0.12)" stroke="rgba(0,212,255,0.3)" stroke-width="1"/>
+        <text x="245" y="98" text-anchor="middle" fill="#00d4ff" font-size="8" font-weight="600" font-family="Inter">Pod 1</text>
+        <rect x="285" y="80" width="60" height="28" rx="6" fill="rgba(0,212,255,0.12)" stroke="rgba(0,212,255,0.3)" stroke-width="1"/>
+        <text x="315" y="98" text-anchor="middle" fill="#00d4ff" font-size="8" font-weight="600" font-family="Inter">Pod 2</text>
+        <!-- Service -->
+        <rect x="215" y="116" width="130" height="24" rx="5" fill="rgba(0,212,255,0.08)" stroke="rgba(0,212,255,0.2)" stroke-width="0.8"/>
+        <text x="280" y="132" text-anchor="middle" fill="#00d4ff" font-size="8" font-family="Inter">ClusterIP :80</text>
+        <!-- HPA -->
+        <rect x="370" y="78" width="110" height="55" rx="6" fill="rgba(0,255,136,0.06)" stroke="rgba(0,255,136,0.2)" stroke-width="1"/>
+        <text x="425" y="96" text-anchor="middle" fill="#00ff88" font-size="8" font-weight="600" font-family="Inter">HPA</text>
+        <text x="425" y="110" text-anchor="middle" fill="#a0a0b0" font-size="7" font-family="Inter">2→6 pods</text>
+        <text x="425" y="124" text-anchor="middle" fill="#a0a0b0" font-size="7" font-family="Inter">CPU &gt; 70%</text>
+
+        <!-- Backend Section -->
+        <rect x="200" y="170" width="290" height="110" rx="10" fill="rgba(0,255,136,0.04)" stroke="rgba(0,255,136,0.2)" stroke-width="1"/>
+        <text x="215" y="190" fill="#00ff88" font-size="10" font-weight="700" font-family="Inter">Backend Deployment</text>
+        <rect x="215" y="200" width="60" height="28" rx="6" fill="rgba(0,255,136,0.12)" stroke="rgba(0,255,136,0.3)" stroke-width="1"/>
+        <text x="245" y="218" text-anchor="middle" fill="#00ff88" font-size="8" font-weight="600" font-family="Inter">Pod 1</text>
+        <rect x="285" y="200" width="60" height="28" rx="6" fill="rgba(0,255,136,0.12)" stroke="rgba(0,255,136,0.3)" stroke-width="1"/>
+        <text x="315" y="218" text-anchor="middle" fill="#00ff88" font-size="8" font-weight="600" font-family="Inter">Pod 2</text>
+        <rect x="215" y="236" width="130" height="24" rx="5" fill="rgba(0,255,136,0.08)" stroke="rgba(0,255,136,0.2)" stroke-width="0.8"/>
+        <text x="280" y="252" text-anchor="middle" fill="#00ff88" font-size="8" font-family="Inter">ClusterIP :5000</text>
+        <rect x="370" y="198" width="110" height="55" rx="6" fill="rgba(0,255,136,0.06)" stroke="rgba(0,255,136,0.2)" stroke-width="1"/>
+        <text x="425" y="216" text-anchor="middle" fill="#00ff88" font-size="8" font-weight="600" font-family="Inter">HPA</text>
+        <text x="425" y="230" text-anchor="middle" fill="#a0a0b0" font-size="7" font-family="Inter">2→10 pods</text>
+        <text x="425" y="244" text-anchor="middle" fill="#a0a0b0" font-size="7" font-family="Inter">CPU &gt; 70%</text>
+
+        <!-- Arrows -->
+        <line x1="145" y1="135" x2="198" y2="105" stroke="rgba(0,212,255,0.4)" stroke-width="1.5"/>
+        <line x1="145" y1="160" x2="198" y2="215" stroke="rgba(0,255,136,0.4)" stroke-width="1.5"/>
+
+        <!-- Rolling Update Info -->
+        <rect x="540" y="60" width="300" height="225" rx="10" fill="rgba(255,255,255,0.02)" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
+        <text x="560" y="84" fill="var(--text-primary)" font-size="11" font-weight="700" font-family="Inter">Rolling Update Strategy</text>
+        <text x="560" y="106" fill="#a0a0b0" font-size="9" font-family="Inter">maxSurge: 1</text>
+        <text x="560" y="122" fill="#a0a0b0" font-size="9" font-family="Inter">maxUnavailable: 0</text>
+        <text x="560" y="138" fill="#00ff88" font-size="9" font-family="Inter">→ Zero-downtime deploys</text>
+
+        <text x="560" y="164" fill="var(--text-primary)" font-size="11" font-weight="700" font-family="Inter">Resource Limits</text>
+        <!-- Table -->
+        <rect x="556" y="174" width="268" height="22" rx="4" fill="rgba(0,212,255,0.08)"/>
+        <text x="570" y="189" fill="#00d4ff" font-size="8" font-weight="600" font-family="Inter">Service</text>
+        <text x="660" y="189" fill="#00d4ff" font-size="8" font-weight="600" font-family="Inter">CPU Req</text>
+        <text x="738" y="189" fill="#00d4ff" font-size="8" font-weight="600" font-family="Inter">Mem Req</text>
+
+        <text x="570" y="210" fill="#a0a0b0" font-size="8" font-family="Inter">Frontend</text>
+        <text x="660" y="210" fill="#a0a0b0" font-size="8" font-family="Inter">100m</text>
+        <text x="738" y="210" fill="#a0a0b0" font-size="8" font-family="Inter">128Mi</text>
+        <line x1="560" y1="216" x2="820" y2="216" stroke="rgba(255,255,255,0.05)" stroke-width="0.5"/>
+
+        <text x="570" y="233" fill="#a0a0b0" font-size="8" font-family="Inter">Backend</text>
+        <text x="660" y="233" fill="#a0a0b0" font-size="8" font-family="Inter">200m</text>
+        <text x="738" y="233" fill="#a0a0b0" font-size="8" font-family="Inter">256Mi</text>
+        <line x1="560" y1="239" x2="820" y2="239" stroke="rgba(255,255,255,0.05)" stroke-width="0.5"/>
+
+        <text x="560" y="262" fill="var(--text-primary)" font-size="8" font-weight="600" font-family="Inter">Limits: 500m CPU / 512Mi Mem</text>
+      </svg>
+    </div>
+  </div>
+</div>
+
+<!-- ======================== SLIDE 8: MONITORING ======================== -->
+<div class="slide" data-slide="7">
+  <div class="slide-content">
+    <div class="slide-title animate-in">Monitoring &amp; Observability</div>
+    <div class="slide-subtitle animate-in d1">Prometheus + Grafana + AlertManager Stack</div>
+
+    <!-- Monitoring Flow -->
+    <div class="animate-in d2" style="display:flex;align-items:center;justify-content:center;gap:16px;margin-bottom:24px;flex-wrap:wrap">
+      <div class="dbox" style="background:rgba(50,108,229,0.1);border-color:rgba(50,108,229,0.3);color:var(--k8s);flex-direction:column;gap:2px;padding:14px 18px">
+        <div style="font-size:16px">☸</div>
+        <div style="font-size:11px;font-weight:700">Backend Pods</div>
+        <div style="font-size:8px;color:var(--text-secondary)">/metrics endpoint</div>
+      </div>
+      <div class="arrow-right" style="width:30px;background:linear-gradient(90deg,var(--prometheus),transparent)"></div>
+      <div class="dbox" style="background:rgba(230,82,44,0.12);border-color:rgba(230,82,44,0.4);color:var(--prometheus);flex-direction:column;gap:2px;padding:14px 18px">
+        <div style="font-size:16px">📈</div>
+        <div style="font-size:11px;font-weight:700">Prometheus</div>
+        <div style="font-size:8px;color:var(--text-secondary)">Scrape & Store</div>
+      </div>
+      <div class="arrow-right" style="width:30px;background:linear-gradient(90deg,var(--grafana),transparent)"></div>
+      <div class="dbox" style="background:rgba(244,104,0,0.12);border-color:rgba(244,104,0,0.4);color:var(--grafana);flex-direction:column;gap:2px;padding:14px 18px">
+        <div style="font-size:16px">📊</div>
+        <div style="font-size:11px;font-weight:700">Grafana</div>
+        <div style="font-size:8px;color:var(--text-secondary)">Visualize</div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:4px;margin-left:20px">
+        <div style="width:2px;height:16px;background:rgba(210,73,57,0.3)"></div>
+        <div class="dbox dbox-sm" style="background:rgba(210,73,57,0.1);border-color:rgba(210,73,57,0.3);color:var(--jenkins);flex-direction:column;gap:2px;padding:10px 14px">
+          <div style="font-size:14px">🔔</div>
+          <div style="font-size:10px;font-weight:600">AlertManager</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dashboard Mockup -->
+    <div class="animate-in d3" style="margin-bottom:20px">
+      <div style="font-size:11px;font-weight:700;color:var(--grafana);text-transform:uppercase;letter-spacing:2px;text-align:center;margin-bottom:10px">Grafana Dashboard Preview</div>
+      <div class="grid-4" style="gap:12px">
+        <!-- Request Rate -->
+        <div class="metric-card" style="border-top:2px solid var(--cyan)">
+          <div class="metric-label">Request Rate</div>
+          <div class="metric-value" style="color:var(--cyan)">1.2K</div>
+          <div style="font-size:9px;color:var(--text-secondary)">req/min</div>
+          <svg width="100%" height="30" viewBox="0 0 120 30" style="margin-top:6px"><polyline points="0,25 15,20 30,22 45,15 60,18 75,10 90,12 105,8 120,5" fill="none" stroke="var(--cyan)" stroke-width="1.5" opacity="0.7"/><polyline points="0,25 15,20 30,22 45,15 60,18 75,10 90,12 105,8 120,5" fill="url(#sparkCyan)" stroke="none"/><defs><linearGradient id="sparkCyan" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--cyan)" stop-opacity="0.2"/><stop offset="100%" stop-color="var(--cyan)" stop-opacity="0"/></linearGradient></defs></svg>
+        </div>
+        <!-- Error Rate -->
+        <div class="metric-card" style="border-top:2px solid var(--green)">
+          <div class="metric-label">Error Rate</div>
+          <div class="metric-value" style="color:var(--green)">0.2%</div>
+          <div style="font-size:9px;color:var(--text-secondary)">5xx errors</div>
+          <div style="margin-top:8px;height:8px;background:rgba(255,255,255,0.06);border-radius:4px;overflow:hidden"><div style="width:3%;height:100%;background:var(--green);border-radius:4px"></div></div>
+        </div>
+        <!-- Response Time -->
+        <div class="metric-card" style="border-top:2px solid var(--purple)">
+          <div class="metric-label">Avg Response</div>
+          <div class="metric-value" style="color:var(--purple)">45<span style="font-size:14px">ms</span></div>
+          <div style="font-size:9px;color:var(--text-secondary)">p95: 120ms</div>
+          <svg width="100%" height="30" viewBox="0 0 120 30" style="margin-top:6px"><polyline points="0,15 20,18 40,12 60,20 80,14 100,16 120,13" fill="none" stroke="var(--purple)" stroke-width="1.5" opacity="0.7"/></svg>
+        </div>
+        <!-- CPU/Memory -->
+        <div class="metric-card" style="border-top:2px solid var(--orange)">
+          <div class="metric-label">CPU Usage</div>
+          <div class="metric-value" style="color:var(--orange)">42%</div>
+          <div style="font-size:9px;color:var(--text-secondary)">Mem: 58%</div>
+          <div style="margin-top:8px;display:flex;gap:4px;align-items:flex-end;justify-content:center;height:20px">
+            <div style="width:8px;height:10px;background:var(--orange);border-radius:2px;opacity:0.4"></div>
+            <div style="width:8px;height:14px;background:var(--orange);border-radius:2px;opacity:0.5"></div>
+            <div style="width:8px;height:18px;background:var(--orange);border-radius:2px;opacity:0.6"></div>
+            <div style="width:8px;height:12px;background:var(--orange);border-radius:2px;opacity:0.7"></div>
+            <div style="width:8px;height:16px;background:var(--orange);border-radius:2px;opacity:0.8"></div>
+            <div style="width:8px;height:20px;background:var(--orange);border-radius:2px;opacity:0.9"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Alert Rules -->
+    <div class="animate-in d4">
+      <div style="font-size:11px;font-weight:700;color:var(--jenkins);text-transform:uppercase;letter-spacing:2px;text-align:center;margin-bottom:10px">🔔 Alert Rules</div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center">
+        <div style="padding:6px 14px;background:rgba(210,73,57,0.1);border:1px solid rgba(210,73,57,0.2);border-radius:8px;font-size:10px;color:var(--jenkins);font-weight:600">🔴 HighErrorRate &gt; 5%</div>
+        <div style="padding:6px 14px;background:rgba(255,107,53,0.1);border:1px solid rgba(255,107,53,0.2);border-radius:8px;font-size:10px;color:var(--orange);font-weight:600">🟠 PodCrashLooping</div>
+        <div style="padding:6px 14px;background:rgba(255,153,0,0.1);border:1px solid rgba(255,153,0,0.2);border-radius:8px;font-size:10px;color:var(--aws);font-weight:600">🟡 HighMemoryUsage &gt; 80%</div>
+        <div style="padding:6px 14px;background:rgba(139,92,246,0.1);border:1px solid rgba(139,92,246,0.2);border-radius:8px;font-size:10px;color:var(--purple);font-weight:600">🟣 HighCPUUsage &gt; 80%</div>
+        <div style="padding:6px 14px;background:rgba(0,212,255,0.1);border:1px solid rgba(0,212,255,0.2);border-radius:8px;font-size:10px;color:var(--cyan);font-weight:600">🔵 HighLatency &gt; 500ms</div>
+        <div style="padding:6px 14px;background:rgba(0,255,136,0.1);border:1px solid rgba(0,255,136,0.2);border-radius:8px;font-size:10px;color:var(--green);font-weight:600">🟢 PodNotReady</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ======================== SLIDE 9: NETWORKING & SECURITY ======================== -->
+<div class="slide" data-slide="8">
+  <div class="slide-content">
+    <div class="slide-title animate-in">Networking &amp; Security</div>
+    <div class="slide-subtitle animate-in d1">VPC Architecture &amp; Multi-Layer Security</div>
+
+    <div class="grid-2 animate-in d2" style="gap:24px">
+      <!-- VPC Diagram -->
+      <div>
+        <div style="font-size:11px;font-weight:700;color:var(--cyan);text-transform:uppercase;letter-spacing:1px;margin-bottom:12px">VPC Network Layout</div>
+        <svg width="100%" viewBox="0 0 340 250" style="display:block">
+          <rect x="5" y="5" width="330" height="240" rx="10" fill="rgba(139,92,246,0.05)" stroke="rgba(139,92,246,0.25)" stroke-width="1.5"/>
+          <text x="20" y="24" fill="#8b5cf6" font-size="10" font-weight="700" font-family="Inter">VPC 10.0.0.0/16</text>
+
+          <!-- Public -->
+          <rect x="15" y="38" width="310" height="80" rx="8" fill="rgba(0,255,136,0.04)" stroke="rgba(0,255,136,0.2)" stroke-width="1"/>
+          <text x="30" y="55" fill="#00ff88" font-size="9" font-weight="600" font-family="Inter">🌐 Public Subnets</text>
+          <rect x="25" y="65" width="140" height="40" rx="6" fill="rgba(0,255,136,0.08)" stroke="rgba(0,255,136,0.15)" stroke-width="1"/>
+          <text x="95" y="82" text-anchor="middle" fill="#00ff88" font-size="8" font-weight="600" font-family="Inter">10.0.0.0/24 (AZ-1a)</text>
+          <text x="95" y="96" text-anchor="middle" fill="#a0a0b0" font-size="7" font-family="Inter">ALB + NAT Gateway</text>
+          <rect x="175" y="65" width="140" height="40" rx="6" fill="rgba(0,255,136,0.08)" stroke="rgba(0,255,136,0.15)" stroke-width="1"/>
+          <text x="245" y="82" text-anchor="middle" fill="#00ff88" font-size="8" font-weight="600" font-family="Inter">10.0.1.0/24 (AZ-1b)</text>
+          <text x="245" y="96" text-anchor="middle" fill="#a0a0b0" font-size="7" font-family="Inter">ALB Target Group</text>
+
+          <!-- Private -->
+          <rect x="15" y="130" width="310" height="80" rx="8" fill="rgba(139,92,246,0.04)" stroke="rgba(139,92,246,0.2)" stroke-width="1"/>
+          <text x="30" y="147" fill="#8b5cf6" font-size="9" font-weight="600" font-family="Inter">🔒 Private Subnets</text>
+          <rect x="25" y="157" width="140" height="40" rx="6" fill="rgba(139,92,246,0.08)" stroke="rgba(139,92,246,0.15)" stroke-width="1"/>
+          <text x="95" y="174" text-anchor="middle" fill="#8b5cf6" font-size="8" font-weight="600" font-family="Inter">10.0.10.0/24 (AZ-1a)</text>
+          <text x="95" y="188" text-anchor="middle" fill="#a0a0b0" font-size="7" font-family="Inter">EKS Workers</text>
+          <rect x="175" y="157" width="140" height="40" rx="6" fill="rgba(139,92,246,0.08)" stroke="rgba(139,92,246,0.15)" stroke-width="1"/>
+          <text x="245" y="174" text-anchor="middle" fill="#8b5cf6" font-size="8" font-weight="600" font-family="Inter">10.0.11.0/24 (AZ-1b)</text>
+          <text x="245" y="188" text-anchor="middle" fill="#a0a0b0" font-size="7" font-family="Inter">EKS Workers</text>
+
+          <!-- Flow arrows -->
+          <line x1="95" y1="105" x2="95" y2="155" stroke="rgba(0,212,255,0.3)" stroke-width="1" stroke-dasharray="3,3"/>
+          <line x1="245" y1="105" x2="245" y2="155" stroke="rgba(0,212,255,0.3)" stroke-width="1" stroke-dasharray="3,3"/>
+          <text x="170" y="230" text-anchor="middle" fill="#FF9900" font-size="8" font-weight="600" font-family="Inter">🌐 Internet Gateway → NAT Gateway → Private</text>
+        </svg>
+      </div>
+
+      <!-- Security Layers (Onion Diagram) -->
+      <div>
+        <div style="font-size:11px;font-weight:700;color:var(--green);text-transform:uppercase;letter-spacing:1px;margin-bottom:12px">Security Layers</div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <div class="sec-layer" style="border-color:rgba(210,73,57,0.25);background:rgba(210,73,57,0.06)">
+            <div class="sec-icon" style="background:rgba(210,73,57,0.15);color:var(--jenkins)">🛡</div>
+            <div>
+              <div style="font-size:11px;font-weight:700;color:var(--jenkins)">IAM Roles</div>
+              <div style="font-size:9px;color:var(--text-secondary)">EKS Cluster Role + Node Group Role with least-privilege policies</div>
+            </div>
+          </div>
+          <div class="sec-layer" style="border-color:rgba(139,92,246,0.25);background:rgba(139,92,246,0.06)">
+            <div class="sec-icon" style="background:rgba(139,92,246,0.15);color:var(--purple)">🔐</div>
+            <div>
+              <div style="font-size:11px;font-weight:700;color:var(--purple)">K8s Secrets</div>
+              <div style="font-size:9px;color:var(--text-secondary)">Encrypted environment variables for MongoDB URI, API keys, JWT secrets</div>
+            </div>
+          </div>
+          <div class="sec-layer" style="border-color:rgba(0,255,136,0.25);background:rgba(0,255,136,0.06)">
+            <div class="sec-icon" style="background:rgba(0,255,136,0.15);color:var(--green)">🔒</div>
+            <div>
+              <div style="font-size:11px;font-weight:700;color:var(--green)">SSL/TLS at ALB</div>
+              <div style="font-size:9px;color:var(--text-secondary)">TLS termination at Application Load Balancer with ACM certificates</div>
+            </div>
+          </div>
+          <div class="sec-layer" style="border-color:rgba(0,212,255,0.25);background:rgba(0,212,255,0.06)">
+            <div class="sec-icon" style="background:rgba(0,212,255,0.15);color:var(--cyan)">⛑</div>
+            <div>
+              <div style="font-size:11px;font-weight:700;color:var(--cyan)">Helmet.js Middleware</div>
+              <div style="font-size:9px;color:var(--text-secondary)">HTTP security headers: CSP, HSTS, X-Frame-Options, XSS protection</div>
+            </div>
+          </div>
+          <div class="sec-layer" style="border-color:rgba(255,153,0,0.25);background:rgba(255,153,0,0.06)">
+            <div class="sec-icon" style="background:rgba(255,153,0,0.15);color:var(--aws)">🏰</div>
+            <div>
+              <div style="font-size:11px;font-weight:700;color:var(--aws)">Private Subnets</div>
+              <div style="font-size:9px;color:var(--text-secondary)">Worker nodes isolated in private subnets with NAT for outbound</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ======================== SLIDE 10: AUTO-SCALING & HA ======================== -->
+<div class="slide" data-slide="9">
+  <div class="slide-content">
+    <div class="slide-title animate-in">Auto-Scaling &amp; High Availability</div>
+    <div class="slide-subtitle animate-in d1">Elastic Scaling Across Multiple Availability Zones</div>
+
+    <div class="grid-2 animate-in d2" style="margin-bottom:20px;gap:24px">
+      <!-- HPA Scaling -->
+      <div>
+        <div style="font-size:11px;font-weight:700;color:var(--cyan);text-transform:uppercase;letter-spacing:1px;margin-bottom:12px">Horizontal Pod Autoscaler</div>
+        <svg width="100%" viewBox="0 0 380 200" style="display:block">
+          <!-- CPU Threshold -->
+          <rect x="10" y="10" width="360" height="180" rx="10" fill="rgba(0,212,255,0.03)" stroke="rgba(0,212,255,0.15)" stroke-width="1"/>
+
+          <!-- CPU gauge -->
+          <text x="30" y="35" fill="#00d4ff" font-size="10" font-weight="700" font-family="Inter">CPU Monitoring</text>
+          <rect x="30" y="45" width="200" height="12" rx="6" fill="rgba(255,255,255,0.06)"/>
+          <rect x="30" y="45" width="140" height="12" rx="6" fill="linear-gradient(90deg,#00ff88,#ff6b35)"/>
+          <text x="240" y="55" fill="#ff6b35" font-size="9" font-weight="600" font-family="Inter">70% threshold</text>
+          <line x1="170" y1="43" x2="170" y2="59" stroke="var(--jenkins)" stroke-width="1.5" stroke-dasharray="2,2"/>
+
+          <!-- Scale diagram -->
+          <text x="30" y="82" fill="var(--text-primary)" font-size="9" font-weight="700" font-family="Inter">Frontend Service</text>
+          <rect x="30" y="90" width="30" height="22" rx="4" fill="rgba(0,212,255,0.15)" stroke="rgba(0,212,255,0.3)" stroke-width="0.8"/>
+          <rect x="65" y="90" width="30" height="22" rx="4" fill="rgba(0,212,255,0.15)" stroke="rgba(0,212,255,0.3)" stroke-width="0.8"/>
+          <rect x="100" y="90" width="30" height="22" rx="4" fill="rgba(0,212,255,0.08)" stroke="rgba(0,212,255,0.15)" stroke-width="0.8" stroke-dasharray="3,2"/>
+          <text x="145" y="106" fill="#a0a0b0" font-size="8" font-family="Inter">min: 2 → max: 6</text>
+
+          <text x="30" y="132" fill="var(--text-primary)" font-size="9" font-weight="700" font-family="Inter">Backend Service</text>
+          <rect x="30" y="140" width="30" height="22" rx="4" fill="rgba(0,255,136,0.15)" stroke="rgba(0,255,136,0.3)" stroke-width="0.8"/>
+          <rect x="65" y="140" width="30" height="22" rx="4" fill="rgba(0,255,136,0.15)" stroke="rgba(0,255,136,0.3)" stroke-width="0.8"/>
+          <rect x="100" y="140" width="30" height="22" rx="4" fill="rgba(0,255,136,0.08)" stroke="rgba(0,255,136,0.15)" stroke-width="0.8" stroke-dasharray="3,2"/>
+          <rect x="135" y="140" width="30" height="22" rx="4" fill="rgba(0,255,136,0.06)" stroke="rgba(0,255,136,0.1)" stroke-width="0.8" stroke-dasharray="3,2"/>
+          <text x="180" y="156" fill="#a0a0b0" font-size="8" font-family="Inter">min: 2 → max: 10</text>
+
+          <text x="260" y="100" fill="var(--text-secondary)" font-size="18" font-family="Inter">📈</text>
+          <text x="250" y="130" fill="var(--green)" font-size="8" font-weight="600" font-family="Inter">Auto Scale</text>
+          <text x="250" y="145" fill="var(--green)" font-size="8" font-weight="600" font-family="Inter">CPU &gt; 70%</text>
+        </svg>
+      </div>
+
+      <!-- Multi-AZ -->
+      <div>
+        <div style="font-size:11px;font-weight:700;color:var(--green);text-transform:uppercase;letter-spacing:1px;margin-bottom:12px">Multi-AZ Deployment</div>
+        <svg width="100%" viewBox="0 0 380 200" style="display:block">
+          <rect x="10" y="10" width="360" height="180" rx="10" fill="rgba(0,255,136,0.03)" stroke="rgba(0,255,136,0.15)" stroke-width="1"/>
+          <text x="30" y="32" fill="#FF9900" font-size="10" font-weight="700" font-family="Inter">☁ AWS Region: ap-south-1</text>
+
+          <!-- AZ 1 -->
+          <rect x="25" y="45" width="155" height="130" rx="8" fill="rgba(0,212,255,0.04)" stroke="rgba(0,212,255,0.15)" stroke-width="1"/>
+          <text x="102" y="63" text-anchor="middle" fill="#00d4ff" font-size="9" font-weight="600" font-family="Inter">AZ-1a</text>
+          <rect x="38" y="72" width="55" height="30" rx="4" fill="rgba(0,212,255,0.1)" stroke="rgba(0,212,255,0.2)" stroke-width="0.8"/>
+          <text x="65" y="91" text-anchor="middle" fill="#00d4ff" font-size="7" font-family="Inter">FE Pod</text>
+          <rect x="105" y="72" width="55" height="30" rx="4" fill="rgba(0,255,136,0.1)" stroke="rgba(0,255,136,0.2)" stroke-width="0.8"/>
+          <text x="132" y="91" text-anchor="middle" fill="#00ff88" font-size="7" font-family="Inter">BE Pod</text>
+          <rect x="38" y="110" width="122" height="24" rx="4" fill="rgba(255,153,0,0.08)" stroke="rgba(255,153,0,0.2)" stroke-width="0.8"/>
+          <text x="99" y="126" text-anchor="middle" fill="#FF9900" font-size="7" font-family="Inter">NAT Gateway</text>
+          <rect x="38" y="140" width="122" height="24" rx="4" fill="rgba(139,92,246,0.08)" stroke="rgba(139,92,246,0.2)" stroke-width="0.8"/>
+          <text x="99" y="156" text-anchor="middle" fill="#8b5cf6" font-size="7" font-family="Inter">Worker Node</text>
+
+          <!-- AZ 2 -->
+          <rect x="195" y="45" width="155" height="130" rx="8" fill="rgba(0,255,136,0.04)" stroke="rgba(0,255,136,0.15)" stroke-width="1"/>
+          <text x="272" y="63" text-anchor="middle" fill="#00ff88" font-size="9" font-weight="600" font-family="Inter">AZ-1b</text>
+          <rect x="208" y="72" width="55" height="30" rx="4" fill="rgba(0,212,255,0.1)" stroke="rgba(0,212,255,0.2)" stroke-width="0.8"/>
+          <text x="235" y="91" text-anchor="middle" fill="#00d4ff" font-size="7" font-family="Inter">FE Pod</text>
+          <rect x="275" y="72" width="55" height="30" rx="4" fill="rgba(0,255,136,0.1)" stroke="rgba(0,255,136,0.2)" stroke-width="0.8"/>
+          <text x="302" y="91" text-anchor="middle" fill="#00ff88" font-size="7" font-family="Inter">BE Pod</text>
+          <rect x="208" y="110" width="122" height="24" rx="4" fill="rgba(255,153,0,0.08)" stroke="rgba(255,153,0,0.2)" stroke-width="0.8"/>
+          <text x="269" y="126" text-anchor="middle" fill="#FF9900" font-size="7" font-family="Inter">NAT Gateway</text>
+          <rect x="208" y="140" width="122" height="24" rx="4" fill="rgba(139,92,246,0.08)" stroke="rgba(139,92,246,0.2)" stroke-width="0.8"/>
+          <text x="269" y="156" text-anchor="middle" fill="#8b5cf6" font-size="7" font-family="Inter">Worker Node</text>
+        </svg>
+      </div>
+    </div>
+
+    <!-- Bottom Cards -->
+    <div class="grid-3 animate-in d3">
+      <div class="card" style="text-align:center;border-top:2px solid var(--purple);padding:16px">
+        <div style="font-size:20px;margin-bottom:6px">🖥</div>
+        <div style="font-size:12px;font-weight:700;color:var(--purple)">EKS Node Group</div>
+        <div style="font-size:11px;color:var(--text-secondary);margin-top:4px">Min: 1 | Desired: 2 | Max: 4</div>
+        <div style="font-size:10px;color:var(--text-secondary)">t3.medium instances</div>
+      </div>
+      <div class="card" style="text-align:center;border-top:2px solid var(--green);padding:16px">
+        <div style="font-size:20px;margin-bottom:6px">🔄</div>
+        <div style="font-size:12px;font-weight:700;color:var(--green)">Rolling Update</div>
+        <div style="font-size:11px;color:var(--text-secondary);margin-top:4px">maxSurge: 1</div>
+        <div style="font-size:10px;color:var(--text-secondary)">maxUnavailable: 0</div>
+      </div>
+      <div class="card" style="text-align:center;border-top:2px solid var(--aws);padding:16px">
+        <div style="font-size:20px;margin-bottom:6px">🌐</div>
+        <div style="font-size:12px;font-weight:700;color:var(--aws)">NAT Gateway</div>
+        <div style="font-size:11px;color:var(--text-secondary);margin-top:4px">Outbound connectivity</div>
+        <div style="font-size:10px;color:var(--text-secondary)">Private → Internet</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ======================== SLIDE 11: DEPLOYMENT WORKFLOW ======================== -->
+<div class="slide" data-slide="10">
+  <div class="slide-content">
+    <div class="slide-title animate-in">Deployment Workflow</div>
+    <div class="slide-subtitle animate-in d1">End-to-End Automated Deployment Pipeline</div>
+
+    <!-- Workflow Flow -->
+    <div class="animate-in d2" style="width:100%;overflow-x:auto">
+      <svg width="100%" viewBox="0 0 960 180" style="max-width:960px;margin:0 auto;display:block">
+        <defs>
+          <linearGradient id="flowGrad" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#8b5cf6"/><stop offset="25%" stop-color="#00d4ff"/><stop offset="50%" stop-color="#2496ED"/><stop offset="75%" stop-color="#FF9900"/><stop offset="100%" stop-color="#00ff88"/></linearGradient>
+        </defs>
+
+        <!-- Flow line -->
+        <line x1="60" y1="90" x2="920" y2="90" stroke="url(#flowGrad)" stroke-width="2" opacity="0.3"/>
+
+        <!-- Step 1: Developer -->
+        <rect x="10" y="55" width="90" height="70" rx="10" fill="rgba(139,92,246,0.1)" stroke="rgba(139,92,246,0.35)" stroke-width="1.5"/>
+        <text x="55" y="80" text-anchor="middle" fill="#8b5cf6" font-size="18" font-family="Inter">👨‍💻</text>
+        <text x="55" y="100" text-anchor="middle" fill="#8b5cf6" font-size="9" font-weight="700" font-family="Inter">Developer</text>
+        <text x="55" y="115" text-anchor="middle" fill="#a0a0b0" font-size="7" font-family="Inter">git push</text>
+
+        <!-- Arrow 1 -->
+        <line x1="100" y1="90" x2="130" y2="90" stroke="var(--purple)" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+
+        <!-- Step 2: GitHub -->
+        <rect x="130" y="55" width="90" height="70" rx="10" fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.2)" stroke-width="1.5"/>
+        <text x="175" y="80" text-anchor="middle" fill="#fff" font-size="18" font-family="Inter">🐙</text>
+        <text x="175" y="100" text-anchor="middle" fill="#fff" font-size="9" font-weight="700" font-family="Inter">GitHub</text>
+        <text x="175" y="115" text-anchor="middle" fill="#a0a0b0" font-size="7" font-family="Inter">webhook</text>
+
+        <!-- Arrow 2 -->
+        <line x1="220" y1="90" x2="250" y2="90" stroke="var(--cyan)" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+
+        <!-- Step 3: Jenkins -->
+        <rect x="250" y="55" width="90" height="70" rx="10" fill="rgba(210,73,57,0.1)" stroke="rgba(210,73,57,0.35)" stroke-width="1.5"/>
+        <text x="295" y="80" text-anchor="middle" fill="#D24939" font-size="18" font-family="Inter">⚙</text>
+        <text x="295" y="100" text-anchor="middle" fill="#D24939" font-size="9" font-weight="700" font-family="Inter">Jenkins</text>
+        <text x="295" y="115" text-anchor="middle" fill="#a0a0b0" font-size="7" font-family="Inter">CI Pipeline</text>
+
+        <!-- Arrow 3 -->
+        <line x1="340" y1="90" x2="370" y2="90" stroke="var(--jenkins)" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+
+        <!-- Step 4: Docker Build -->
+        <rect x="370" y="55" width="90" height="70" rx="10" fill="rgba(36,150,237,0.1)" stroke="rgba(36,150,237,0.35)" stroke-width="1.5"/>
+        <text x="415" y="80" text-anchor="middle" fill="#2496ED" font-size="18" font-family="Inter">🐳</text>
+        <text x="415" y="100" text-anchor="middle" fill="#2496ED" font-size="9" font-weight="700" font-family="Inter">Docker</text>
+        <text x="415" y="115" text-anchor="middle" fill="#a0a0b0" font-size="7" font-family="Inter">Build Images</text>
+
+        <!-- Arrow 4 -->
+        <line x1="460" y1="90" x2="490" y2="90" stroke="var(--docker)" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+
+        <!-- Step 5: ECR -->
+        <rect x="490" y="55" width="90" height="70" rx="10" fill="rgba(255,153,0,0.1)" stroke="rgba(255,153,0,0.35)" stroke-width="1.5"/>
+        <text x="535" y="80" text-anchor="middle" fill="#FF9900" font-size="18" font-family="Inter">📦</text>
+        <text x="535" y="100" text-anchor="middle" fill="#FF9900" font-size="9" font-weight="700" font-family="Inter">ECR</text>
+        <text x="535" y="115" text-anchor="middle" fill="#a0a0b0" font-size="7" font-family="Inter">Push Images</text>
+
+        <!-- Arrow 5 -->
+        <line x1="580" y1="90" x2="610" y2="90" stroke="var(--aws)" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+
+        <!-- Step 6: EKS -->
+        <rect x="610" y="55" width="90" height="70" rx="10" fill="rgba(50,108,229,0.1)" stroke="rgba(50,108,229,0.35)" stroke-width="1.5"/>
+        <text x="655" y="80" text-anchor="middle" fill="#326CE5" font-size="18" font-family="Inter">☸</text>
+        <text x="655" y="100" text-anchor="middle" fill="#326CE5" font-size="9" font-weight="700" font-family="Inter">EKS Deploy</text>
+        <text x="655" y="115" text-anchor="middle" fill="#a0a0b0" font-size="7" font-family="Inter">kubectl apply</text>
+
+        <!-- Arrow 6 -->
+        <line x1="700" y1="90" x2="730" y2="90" stroke="var(--k8s)" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+
+        <!-- Step 7: ALB -->
+        <rect x="730" y="55" width="90" height="70" rx="10" fill="rgba(255,153,0,0.1)" stroke="rgba(255,153,0,0.35)" stroke-width="1.5"/>
+        <text x="775" y="80" text-anchor="middle" fill="#FF9900" font-size="18" font-family="Inter">⚖</text>
+        <text x="775" y="100" text-anchor="middle" fill="#FF9900" font-size="9" font-weight="700" font-family="Inter">ALB</text>
+        <text x="775" y="115" text-anchor="middle" fill="#a0a0b0" font-size="7" font-family="Inter">Load Balance</text>
+
+        <!-- Arrow 7 -->
+        <line x1="820" y1="90" x2="850" y2="90" stroke="var(--green)" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+
+        <!-- Step 8: Users -->
+        <rect x="850" y="55" width="90" height="70" rx="10" fill="rgba(0,255,136,0.1)" stroke="rgba(0,255,136,0.35)" stroke-width="1.5"/>
+        <text x="895" y="80" text-anchor="middle" fill="#00ff88" font-size="18" font-family="Inter">👥</text>
+        <text x="895" y="100" text-anchor="middle" fill="#00ff88" font-size="9" font-weight="700" font-family="Inter">Users</text>
+        <text x="895" y="115" text-anchor="middle" fill="#a0a0b0" font-size="7" font-family="Inter">Live Traffic</text>
+
+        <!-- Labels below -->
+        <text x="480" y="158" text-anchor="middle" fill="var(--text-secondary)" font-size="9" font-family="Inter" font-weight="600">Fully Automated • Zero-Downtime • Rolling Updates</text>
+        <text x="480" y="174" text-anchor="middle" fill="var(--cyan)" font-size="8" font-family="Inter">Push-to-Deploy: ~5 minutes end-to-end</text>
+      </svg>
+    </div>
+
+    <!-- Automation Scripts -->
+    <div class="animate-in d3" style="margin-top:20px">
+      <div style="font-size:11px;font-weight:700;color:var(--text-secondary);text-transform:uppercase;letter-spacing:2px;text-align:center;margin-bottom:14px">🛠 Automation Scripts</div>
+      <div class="grid-4" style="gap:10px">
+        <div class="card" style="text-align:center;border-top:2px solid var(--cyan);padding:14px">
+          <div style="font-size:11px;font-weight:700;color:var(--cyan);font-family:monospace">deploy.sh</div>
+          <div style="font-size:10px;color:var(--text-secondary);margin-top:4px">Full deployment orchestration — build, push, apply K8s manifests</div>
+        </div>
+        <div class="card" style="text-align:center;border-top:2px solid var(--green);padding:14px">
+          <div style="font-size:11px;font-weight:700;color:var(--green);font-family:monospace">setup-ecr.sh</div>
+          <div style="font-size:10px;color:var(--text-secondary);margin-top:4px">Create ECR repos, configure auth, set lifecycle policies</div>
+        </div>
+        <div class="card" style="text-align:center;border-top:2px solid var(--purple);padding:14px">
+          <div style="font-size:11px;font-weight:700;color:var(--purple);font-family:monospace">setup-k8s.sh</div>
+          <div style="font-size:10px;color:var(--text-secondary);margin-top:4px">Create namespace, apply secrets, deploy services & HPAs</div>
+        </div>
+        <div class="card" style="text-align:center;border-top:2px solid var(--orange);padding:14px">
+          <div style="font-size:11px;font-weight:700;color:var(--orange);font-family:monospace">monitor.sh</div>
+          <div style="font-size:10px;color:var(--text-secondary);margin-top:4px">Deploy Prometheus + Grafana stack, configure dashboards</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ======================== SLIDE 12: SUMMARY & ROADMAP ======================== -->
+<div class="slide" data-slide="11">
+  <div class="slide-content">
+    <div class="slide-title animate-in">Summary &amp; Future Roadmap</div>
+    <div class="slide-subtitle animate-in d1">What We Built &amp; Where We're Heading</div>
+
+    <div class="grid-2 animate-in d2" style="gap:28px;margin-bottom:24px">
+      <!-- Accomplishments -->
+      <div>
+        <div style="font-size:12px;font-weight:700;color:var(--green);text-transform:uppercase;letter-spacing:2px;margin-bottom:14px;display:flex;align-items:center;gap:8px">
+          <div style="width:24px;height:24px;background:rgba(0,255,136,0.15);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px">✅</div>
+          Accomplished
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <div class="card" style="display:flex;align-items:center;gap:12px;border-left:3px solid var(--docker);padding:12px 16px">
+            <span style="font-size:20px">🐳</span>
+            <div>
+              <div style="font-size:12px;font-weight:700;color:var(--docker)">Docker Containerization</div>
+              <div style="font-size:10px;color:var(--text-secondary)">Multi-stage builds, optimized images, health checks</div>
+            </div>
+          </div>
+          <div class="card" style="display:flex;align-items:center;gap:12px;border-left:3px solid var(--jenkins);padding:12px 16px">
+            <span style="font-size:20px">⚙</span>
+            <div>
+              <div style="font-size:12px;font-weight:700;color:var(--jenkins)">Jenkins CI/CD</div>
+              <div style="font-size:10px;color:var(--text-secondary)">5-stage pipeline with parallel builds &amp; auto-deploy</div>
+            </div>
+          </div>
+          <div class="card" style="display:flex;align-items:center;gap:12px;border-left:3px solid var(--terraform);padding:12px 16px">
+            <span style="font-size:20px">🏗</span>
+            <div>
+              <div style="font-size:12px;font-weight:700;color:var(--terraform)">Terraform IaC</div>
+              <div style="font-size:10px;color:var(--text-secondary)">VPC, EKS, ECR, IAM — full AWS infra as code</div>
+            </div>
+          </div>
+          <div class="card" style="display:flex;align-items:center;gap:12px;border-left:3px solid var(--k8s);padding:12px 16px">
+            <span style="font-size:20px">☸</span>
+            <div>
+              <div style="font-size:12px;font-weight:700;color:var(--k8s)">Kubernetes Orchestration</div>
+              <div style="font-size:10px;color:var(--text-secondary)">Auto-scaling, rolling updates, ingress routing</div>
+            </div>
+          </div>
+          <div class="card" style="display:flex;align-items:center;gap:12px;border-left:3px solid var(--prometheus);padding:12px 16px">
+            <span style="font-size:20px">📈</span>
+            <div>
+              <div style="font-size:12px;font-weight:700;color:var(--prometheus)">Monitoring Stack</div>
+              <div style="font-size:10px;color:var(--text-secondary)">Prometheus + Grafana + AlertManager</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Future Roadmap -->
+      <div>
+        <div style="font-size:12px;font-weight:700;color:var(--purple);text-transform:uppercase;letter-spacing:2px;margin-bottom:14px;display:flex;align-items:center;gap:8px">
+          <div style="width:24px;height:24px;background:rgba(139,92,246,0.15);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px">🚀</div>
+          Future Roadmap
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <div class="roadmap-item" style="border-left:3px solid var(--cyan)">
+            <div class="roadmap-icon">🔄</div>
+            <div>
+              <div style="font-size:12px;font-weight:600;color:var(--cyan)">ArgoCD for GitOps</div>
+              <div style="font-size:10px;color:var(--text-secondary)">Declarative continuous delivery with Git as source of truth</div>
+            </div>
+          </div>
+          <div class="roadmap-item" style="border-left:3px solid var(--purple)">
+            <div class="roadmap-icon">🕸</div>
+            <div>
+              <div style="font-size:12px;font-weight:600;color:var(--purple)">Service Mesh (Istio)</div>
+              <div style="font-size:10px;color:var(--text-secondary)">mTLS, traffic management, observability at the mesh level</div>
+            </div>
+          </div>
+          <div class="roadmap-item" style="border-left:3px solid var(--green)">
+            <div class="roadmap-icon">🐦</div>
+            <div>
+              <div style="font-size:12px;font-weight:600;color:var(--green)">Canary Deployments</div>
+              <div style="font-size:10px;color:var(--text-secondary)">Gradual rollout with automated rollback on failure</div>
+            </div>
+          </div>
+          <div class="roadmap-item" style="border-left:3px solid var(--orange)">
+            <div class="roadmap-icon">📋</div>
+            <div>
+              <div style="font-size:12px;font-weight:600;color:var(--orange)">Centralized Logging (EFK)</div>
+              <div style="font-size:10px;color:var(--text-secondary)">Elasticsearch + Fluentd + Kibana for log aggregation</div>
+            </div>
+          </div>
+          <div class="roadmap-item" style="border-left:3px solid var(--aws)">
+            <div class="roadmap-icon">💰</div>
+            <div>
+              <div style="font-size:12px;font-weight:600;color:var(--aws)">Cost Optimization</div>
+              <div style="font-size:10px;color:var(--text-secondary)">Spot instances, right-sizing, reserved capacity planning</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Thank You -->
+    <div class="animate-in d4" style="text-align:center">
+      <div class="thankyou">Thank You!</div>
+      <div style="font-size:13px;color:var(--text-secondary);margin-top:8px">Questions? Let's discuss.</div>
+      <div style="display:flex;gap:10px;justify-content:center;margin-top:14px">
+        <span class="badge badge-docker">Docker</span>
+        <span class="badge badge-jenkins">Jenkins</span>
+        <span class="badge badge-k8s">Kubernetes</span>
+        <span class="badge badge-terraform">Terraform</span>
+        <span class="badge badge-prometheus">Prometheus</span>
+        <span class="badge badge-grafana">Grafana</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div> <!-- /slides-wrapper -->
+
+<!-- ===== JAVASCRIPT ===== -->
+<script>
+(function(){
+  const TOTAL=12;
+  let current=0;
+  const wrapper=document.getElementById('slides-wrapper');
+  const slides=document.querySelectorAll('.slide');
+  const progressBar=document.getElementById('progress-bar');
+  const counter=document.getElementById('slide-counter');
+  const dotsContainer=document.getElementById('dots-container');
+
+  // Create dots
+  for(let i=0;i<TOTAL;i++){
+    const dot=document.createElement('div');
+    dot.className='dot'+(i===0?' active':'');
+    dot.onclick=()=>goTo(i);
+    dotsContainer.appendChild(dot);
+  }
+
+  function goTo(n){
+    if(n<0||n>=TOTAL)return;
+    current=n;
+    wrapper.style.transform='translateX(-'+current*100+'%)';
+    progressBar.style.width=((current+1)/TOTAL*100)+'%';
+    counter.textContent=(current+1)+' / '+TOTAL;
+    // Update dots
+    document.querySelectorAll('.dot').forEach((d,i)=>{
+      d.classList.toggle('active',i===current);
+    });
+    // Update active slide
+    slides.forEach((s,i)=>{
+      s.classList.toggle('active',i===current);
+    });
+  }
+
+  window.nextSlide=function(){goTo(current+1)};
+  window.prevSlide=function(){goTo(current-1)};
+
+  // Keyboard navigation
+  document.addEventListener('keydown',function(e){
+    if(e.key==='ArrowRight'||e.key===' '||e.key==='PageDown')nextSlide();
+    else if(e.key==='ArrowLeft'||e.key==='PageUp')prevSlide();
+    else if(e.key==='Home')goTo(0);
+    else if(e.key==='End')goTo(TOTAL-1);
+  });
+
+  // Touch support
+  let touchStartX=0;
+  document.addEventListener('touchstart',function(e){touchStartX=e.touches[0].clientX},{passive:true});
+  document.addEventListener('touchend',function(e){
+    const diff=touchStartX-e.changedTouches[0].clientX;
+    if(Math.abs(diff)>50){diff>0?nextSlide():prevSlide()}
+  });
+
+  // Particles
+  const canvas=document.getElementById('particles-canvas');
+  const ctx=canvas.getContext('2d');
+  let W,H;
+  const particles=[];
+  const PARTICLE_COUNT=60;
+
+  function resize(){
+    W=canvas.width=window.innerWidth;
+    H=canvas.height=window.innerHeight;
+  }
+  resize();
+  window.addEventListener('resize',resize);
+
+  class Particle{
+    constructor(){this.reset()}
+    reset(){
+      this.x=Math.random()*W;
+      this.y=Math.random()*H;
+      this.vx=(Math.random()-0.5)*0.3;
+      this.vy=(Math.random()-0.5)*0.3;
+      this.r=Math.random()*1.5+0.5;
+      this.alpha=Math.random()*0.3+0.1;
+      const colors=['0,212,255','0,255,136','139,92,246','255,107,53'];
+      this.color=colors[Math.floor(Math.random()*colors.length)];
+    }
+    update(){
+      this.x+=this.vx;this.y+=this.vy;
+      if(this.x<0||this.x>W)this.vx*=-1;
+      if(this.y<0||this.y>H)this.vy*=-1;
+    }
+    draw(){
+      ctx.beginPath();
+      ctx.arc(this.x,this.y,this.r,0,Math.PI*2);
+      ctx.fillStyle='rgba('+this.color+','+this.alpha+')';
+      ctx.fill();
+    }
+  }
+
+  for(let i=0;i<PARTICLE_COUNT;i++)particles.push(new Particle());
+
+  function drawLines(){
+    for(let i=0;i<particles.length;i++){
+      for(let j=i+1;j<particles.length;j++){
+        const dx=particles[i].x-particles[j].x;
+        const dy=particles[i].y-particles[j].y;
+        const dist=Math.sqrt(dx*dx+dy*dy);
+        if(dist<150){
+          ctx.beginPath();
+          ctx.moveTo(particles[i].x,particles[i].y);
+          ctx.lineTo(particles[j].x,particles[j].y);
+          ctx.strokeStyle='rgba(0,212,255,'+(0.06*(1-dist/150))+')';
+          ctx.lineWidth=0.5;
+          ctx.stroke();
+        }
+      }
+    }
+  }
+
+  function animate(){
+    ctx.clearRect(0,0,W,H);
+    particles.forEach(p=>{p.update();p.draw()});
+    drawLines();
+    requestAnimationFrame(animate);
+  }
+  animate();
+
+  // Initialize first slide
+  goTo(0);
+})();
+</script>
+</body>
+</html>

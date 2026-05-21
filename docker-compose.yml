@@ -1,0 +1,44 @@
+# ==============================================
+# Docker Compose — Local Development Stack
+# ==============================================
+# Usage:
+#   docker-compose up --build        (build & start)
+#   docker-compose down              (stop & remove)
+#   docker-compose logs -f backend   (tail backend logs)
+# ==============================================
+
+services:
+  # ---- Backend (Express + MongoDB) ----
+  backend:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    container_name: leathercad-backend
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+    environment:
+      - NODE_ENV=production
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # ---- Frontend (Nginx serving Vite build) ----
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.client
+      args:
+        VITE_API_URL: http://localhost:3000/api
+        VITE_CLERK_PUBLISHABLE_KEY: ${VITE_CLERK_PUBLISHABLE_KEY}
+    container_name: leathercad-frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped

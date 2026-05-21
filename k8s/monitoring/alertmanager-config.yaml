@@ -1,0 +1,139 @@
+# ==============================================================================
+# AlertManager Configuration — ConfigMap
+# ==============================================================================
+# Purpose : Configures AlertManager routing, grouping, and notification
+#           receivers for alerts fired by Prometheus.
+#
+# Usage   : kubectl apply -f k8s/monitoring/alertmanager-config.yaml
+#
+# Routing:
+#   - Critical alerts   → "critical-alerts" receiver (webhook)
+#   - Warning alerts    → "warning-alerts" receiver (webhook)
+#   - All other alerts  → "default-receiver" (webhook placeholder)
+#
+# Customisation:
+#   Replace the webhook_url placeholders with your actual endpoints:
+#   - Slack incoming webhook URL
+#   - PagerDuty integration URL
+#   - Microsoft Teams webhook URL
+#   - Or any custom HTTP endpoint
+#
+# To use email instead of webhooks, uncomment the email_configs sections
+# and fill in your SMTP server details.
+# ==============================================================================
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: alertmanager-config
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: alertmanager
+    app.kubernetes.io/component: notification
+    app.kubernetes.io/part-of: leathercad
+data:
+  alertmanager.yml: |
+    # ==========================================================================
+    # Global Configuration
+    # ==========================================================================
+    global:
+      # Default "from" address for email notifications (uncomment to use)
+      # smtp_from: 'alertmanager@leathercad.com'
+      # smtp_smarthost: 'smtp.gmail.com:587'
+      # smtp_auth_username: 'alertmanager@leathercad.com'
+      # smtp_auth_password: '<app-password>'
+      # smtp_require_tls: true
+
+      # How long to wait before sending a resolved notification
+      resolve_timeout: 5m
+
+    # ==========================================================================
+    # Notification Templates (optional)
+    # ==========================================================================
+    templates:
+      - '/etc/alertmanager/templates/*.tmpl'
+
+    # ==========================================================================
+    # Routing Tree
+    # ==========================================================================
+    route:
+      # Group alerts by these labels to reduce notification noise
+      group_by: ['alertname', 'namespace', 'job']
+
+      # How long to wait before sending the initial notification for a group
+      group_wait: 30s
+
+      # How long to wait before sending updates to an existing group
+      group_interval: 5m
+
+      # How long to wait before re-sending a notification for a firing alert
+      repeat_interval: 4h
+
+      # Default receiver for alerts that don't match any child route
+      receiver: default-receiver
+
+      # -- Child routes for severity-based routing --
+      routes:
+        # Critical alerts → immediate notification
+        - match:
+            severity: critical
+          receiver: critical-alerts
+          group_wait: 10s
+          repeat_interval: 1h
+          continue: false
+
+        # Warning alerts → standard notification
+        - match:
+            severity: warning
+          receiver: warning-alerts
+          group_wait: 1m
+          repeat_interval: 4h
+          continue: false
+
+    # ==========================================================================
+    # Inhibition Rules
+    # ==========================================================================
+    # Suppress warning alerts when a critical alert exists for the same group
+    inhibit_rules:
+      - source_match:
+          severity: critical
+        target_match:
+          severity: warning
+        equal: ['alertname', 'namespace']
+
+    # ==========================================================================
+    # Receivers
+    # ==========================================================================
+    receivers:
+      # -- Default catch-all receiver --
+      - name: default-receiver
+        webhook_configs:
+          - url: 'http://localhost:5001/webhook/alerts'
+            send_resolved: true
+        # Uncomment for email notifications:
+        # email_configs:
+        #   - to: 'devops@leathercad.com'
+        #     send_resolved: true
+
+      # -- Critical alerts receiver --
+      - name: critical-alerts
+        webhook_configs:
+          # Replace with your actual webhook URL (Slack, PagerDuty, Teams, etc.)
+          - url: 'http://localhost:5001/webhook/critical'
+            send_resolved: true
+        # Uncomment for email notifications:
+        # email_configs:
+        #   - to: 'oncall@leathercad.com'
+        #     send_resolved: true
+        #     headers:
+        #       Subject: '[CRITICAL] {{ .GroupLabels.alertname }} - LeatherCAD'
+
+      # -- Warning alerts receiver --
+      - name: warning-alerts
+        webhook_configs:
+          # Replace with your actual webhook URL
+          - url: 'http://localhost:5001/webhook/warning'
+            send_resolved: true
+        # Uncomment for email notifications:
+        # email_configs:
+        #   - to: 'devops@leathercad.com'
+        #     send_resolved: true

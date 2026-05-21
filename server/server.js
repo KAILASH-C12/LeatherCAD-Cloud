@@ -13,6 +13,7 @@ import cartRoutes from './routes/cart.js';
 import materialRoutes from './routes/materials.js';
 import userRoutes from './routes/userRoutes.js';
 import statsRoutes from './routes/stats.js';
+import metricsRoutes, { metricsMiddleware } from './routes/metrics.js';
 
 // ... (other imports)
 import { notFound, errorHandler } from './middleware/errorMiddleware.js';
@@ -24,6 +25,10 @@ const app = express();
 // Middleware
 app.use(cors());
 app.use(express.json());
+app.use(metricsMiddleware); // Track request metrics for Prometheus
+
+// Prometheus Metrics Endpoint
+app.use('/metrics', metricsRoutes);
 
 // Routes
 app.use('/api/auth', authRoutes);

@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend-service
+  namespace: leathercad
+  labels:
+    app: leathercad-frontend
+spec:
+  type: ClusterIP
+  selector:
+    app: leathercad-frontend
+  ports:
+    - name: http
+      port: 80
+      targetPort: 80
+      protocol: TCP

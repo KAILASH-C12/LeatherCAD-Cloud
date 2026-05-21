@@ -19,7 +19,7 @@ export default function OrdersPage() {
                         Authorization: `Bearer ${token}`
                     }
                 };
-                const { data } = await axios.get('http://localhost:3000/api/orders/myorders', config);
+                const { data } = await axios.get(`${import.meta.env.VITE_API_URL || 'http://localhost:3000/api'}/orders/myorders`, config);
                 setOrders(data);
             } catch (error) {
                 console.error("Failed to fetch orders", error);

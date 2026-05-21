@@ -26,7 +26,7 @@ export default function DesignerDashboard() {
     const fetchDesigns = async () => {
         try {
             const token = localStorage.getItem('token');
-            const response = await axios.get('http://localhost:3000/api/designs', {
+            const response = await axios.get(`${import.meta.env.VITE_API_URL || 'http://localhost:3000/api'}/designs`, {
                 headers: { Authorization: `Bearer ${token}` }
             });
             // Ensure we're setting an array
@@ -49,7 +49,7 @@ export default function DesignerDashboard() {
         if (window.confirm('Are you sure you want to delete this design?')) {
             try {
                 const token = localStorage.getItem('token');
-                await axios.delete(`http://localhost:3000/api/designs/${id}`, {
+                await axios.delete(`${import.meta.env.VITE_API_URL || 'http://localhost:3000/api'}/designs/${id}`, {
                     headers: { Authorization: `Bearer ${token}` }
                 });
                 fetchDesigns(); // Refresh list

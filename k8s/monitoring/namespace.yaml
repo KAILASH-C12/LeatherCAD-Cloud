@@ -1,0 +1,25 @@
+# ==============================================================================
+# Monitoring Namespace
+# ==============================================================================
+# Purpose : Isolates all monitoring workloads (Prometheus, Grafana, AlertManager)
+#           into a dedicated namespace for cleaner RBAC, resource quotas, and
+#           network policy boundaries.
+#
+# Usage   : kubectl apply -f k8s/monitoring/namespace.yaml
+#
+# Notes   : This namespace MUST be named "monitoring" to match the
+#           ServiceMonitor resource at k8s/servicemonitor.yaml which expects
+#           its resources to live in this namespace.
+# ==============================================================================
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+  labels:
+    # -- Standard Kubernetes recommended labels --
+    app.kubernetes.io/name: monitoring
+    app.kubernetes.io/part-of: leathercad
+    app.kubernetes.io/managed-by: kubectl
+    # -- Custom labels for easy filtering --
+    purpose: observability
+    project: leathercad

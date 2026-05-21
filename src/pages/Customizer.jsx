@@ -49,7 +49,7 @@ export default function Customizer() {
         setAiPreviewConfig(null);
         try {
             const token = await getToken();
-            const response = await axios.post('http://localhost:3000/api/ai/generate-design', {
+            const response = await axios.post(`${import.meta.env.VITE_API_URL || 'http://localhost:3000/api'}/ai/generate-design`, {
                 prompt: aiPrompt,
                 productType: selectedProduct
             }, {
@@ -77,7 +77,7 @@ export default function Customizer() {
         // Fetch real product ID from backend based on selected string
         const fetchProductId = async () => {
             try {
-                const response = await axios.get('http://localhost:3000/api/products');
+                const response = await axios.get(`${import.meta.env.VITE_API_URL || 'http://localhost:3000/api'}/products`);
                 // Find product that matches category or name
                 const product = response.data.find(p => p.category === selectedProduct || p.name.toLowerCase().includes(selectedProduct));
                 if (product) {
@@ -111,7 +111,7 @@ export default function Customizer() {
                 return;
             }
 
-            await axios.post('http://localhost:3000/api/designs', {
+            await axios.post(`${import.meta.env.VITE_API_URL || 'http://localhost:3000/api'}/designs`, {
                 product: productId,
                 name,
                 configuration: config,

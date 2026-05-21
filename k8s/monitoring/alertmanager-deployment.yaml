@@ -1,0 +1,115 @@
+# ==============================================================================
+# AlertManager Deployment
+# ==============================================================================
+# Purpose : Runs AlertManager to receive alerts from Prometheus, deduplicate,
+#           group, and route them to the configured notification receivers.
+#
+# Usage   : kubectl apply -f k8s/monitoring/alertmanager-deployment.yaml
+#
+# Prerequisites:
+#   - monitoring namespace                 (namespace.yaml)
+#   - alertmanager-config ConfigMap        (alertmanager-config.yaml)
+#
+# Volumes:
+#   - alertmanager-config  → /etc/alertmanager    (ConfigMap, read-only)
+#   - alertmanager-data    → /alertmanager        (emptyDir for state)
+#
+# Health Checks:
+#   - Readiness & Liveness via GET /-/healthy on port 9093
+# ==============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: alertmanager
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: alertmanager
+    app.kubernetes.io/component: notification
+    app.kubernetes.io/part-of: leathercad
+    app.kubernetes.io/version: "0.27.0"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: alertmanager
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: alertmanager
+        app.kubernetes.io/name: alertmanager
+        app.kubernetes.io/component: notification
+        app.kubernetes.io/part-of: leathercad
+    spec:
+      # -- Run as non-root for security --
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        fsGroup: 65534
+
+      containers:
+        - name: alertmanager
+          image: prom/alertmanager:v0.27.0
+          imagePullPolicy: IfNotPresent
+
+          # -- AlertManager CLI arguments --
+          args:
+            - "--config.file=/etc/alertmanager/alertmanager.yml"
+            - "--storage.path=/alertmanager"
+            - "--web.listen-address=:9093"
+            - "--cluster.listen-address="
+
+          ports:
+            - name: http
+              containerPort: 9093
+              protocol: TCP
+
+          # -- Resource management (lightweight footprint) --
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "150m"
+              memory: "128Mi"
+
+          # -- Health probes --
+          readinessProbe:
+            httpGet:
+              path: /-/healthy
+              port: 9093
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+
+          livenessProbe:
+            httpGet:
+              path: /-/healthy
+              port: 9093
+            initialDelaySeconds: 15
+            periodSeconds: 15
+            timeoutSeconds: 3
+            failureThreshold: 5
+
+          # -- Volume mounts --
+          volumeMounts:
+            # AlertManager configuration
+            - name: alertmanager-config
+              mountPath: /etc/alertmanager
+              readOnly: true
+
+            # Persistent state (silence/notification state)
+            - name: alertmanager-data
+              mountPath: /alertmanager
+
+      volumes:
+        # ConfigMap containing alertmanager.yml
+        - name: alertmanager-config
+          configMap:
+            name: alertmanager-config
+
+        # EmptyDir for AlertManager state
+        - name: alertmanager-data
+          emptyDir: {}

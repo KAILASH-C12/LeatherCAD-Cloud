@@ -80,7 +80,7 @@ export default function CheckoutPage() {
                 totalPrice: cartTotal,
             };
 
-            await axios.post('http://localhost:3000/api/orders', orderData, orderConfig);
+            await axios.post(`${import.meta.env.VITE_API_URL || 'http://localhost:3000/api'}/orders`, orderData, orderConfig);
 
             clearCart();
             setStep(3);

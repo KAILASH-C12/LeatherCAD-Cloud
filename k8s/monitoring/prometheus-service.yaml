@@ -1,0 +1,33 @@
+# ==============================================================================
+# Prometheus Service
+# ==============================================================================
+# Purpose : Exposes Prometheus within the cluster so that Grafana and
+#           AlertManager can reach it. Uses ClusterIP since Prometheus
+#           should not be directly accessible from outside the cluster.
+#
+# Usage   : kubectl apply -f k8s/monitoring/prometheus-service.yaml
+#
+# Internal DNS:
+#   prometheus-service.monitoring.svc.cluster.local:9090
+#
+# Access for debugging (port-forward):
+#   kubectl port-forward -n monitoring svc/prometheus-service 9090:9090
+# ==============================================================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus-service
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: prometheus
+    app.kubernetes.io/component: server
+    app.kubernetes.io/part-of: leathercad
+spec:
+  type: ClusterIP
+  selector:
+    app: prometheus
+  ports:
+    - name: http
+      port: 9090
+      targetPort: 9090
+      protocol: TCP

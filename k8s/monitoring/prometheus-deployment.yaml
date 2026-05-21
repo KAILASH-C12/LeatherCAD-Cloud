@@ -1,0 +1,123 @@
+# ==============================================================================
+# Prometheus Deployment
+# ==============================================================================
+# Purpose : Runs the Prometheus time-series database that scrapes metrics from
+#           all LeatherCAD services and Kubernetes infrastructure.
+#
+# Usage   : kubectl apply -f k8s/monitoring/prometheus-deployment.yaml
+#
+# Prerequisites:
+#   - monitoring namespace            (namespace.yaml)
+#   - prometheus-config ConfigMap     (prometheus-config.yaml)
+#
+# Volumes:
+#   - prometheus-config  → /etc/prometheus        (ConfigMap, read-only)
+#   - prometheus-data    → /prometheus             (emptyDir, 2Gi)
+#
+# Health Checks:
+#   - Readiness & Liveness via GET /-/healthy on port 9090
+# ==============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prometheus
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: prometheus
+    app.kubernetes.io/component: server
+    app.kubernetes.io/part-of: leathercad
+    app.kubernetes.io/version: "2.51.0"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: prometheus
+  # -- Use Recreate strategy since Prometheus uses local storage (emptyDir) --
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: prometheus
+        app.kubernetes.io/name: prometheus
+        app.kubernetes.io/component: server
+        app.kubernetes.io/part-of: leathercad
+      annotations:
+        # Force pod restart when config changes
+        prometheus.io/scrape: "false"
+    spec:
+      # -- Run as non-root for security --
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534    # nobody user
+        fsGroup: 65534
+
+      containers:
+        - name: prometheus
+          image: prom/prometheus:v2.51.0
+          imagePullPolicy: IfNotPresent
+
+          # -- Prometheus CLI arguments --
+          args:
+            - "--config.file=/etc/prometheus/prometheus.yml"
+            - "--storage.tsdb.path=/prometheus"
+            - "--storage.tsdb.retention.time=15d"
+            - "--web.console.libraries=/etc/prometheus/console_libraries"
+            - "--web.console.templates=/etc/prometheus/consoles"
+            - "--web.enable-lifecycle"
+
+          ports:
+            - name: http
+              containerPort: 9090
+              protocol: TCP
+
+          # -- Resource management --
+          resources:
+            requests:
+              cpu: "200m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+
+          # -- Health probes --
+          readinessProbe:
+            httpGet:
+              path: /-/healthy
+              port: 9090
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+
+          livenessProbe:
+            httpGet:
+              path: /-/healthy
+              port: 9090
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 5
+
+          # -- Volume mounts --
+          volumeMounts:
+            # Prometheus configuration files (prometheus.yml + alert-rules.yml)
+            - name: prometheus-config
+              mountPath: /etc/prometheus
+              readOnly: true
+
+            # Persistent time-series data
+            - name: prometheus-data
+              mountPath: /prometheus
+
+      volumes:
+        # ConfigMap containing prometheus.yml and alert-rules.yml
+        - name: prometheus-config
+          configMap:
+            name: prometheus-config
+
+        # EmptyDir volume for TSDB data (2Gi size limit)
+        # NOTE: Data is lost on pod restart. For production, replace with a PVC.
+        - name: prometheus-data
+          emptyDir:
+            sizeLimit: 2Gi

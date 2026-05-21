@@ -54,7 +54,7 @@ export default function SettingsPage() {
             };
             if (formData.password) updateData.password = formData.password;
 
-            const { data } = await axios.put('http://localhost:3000/api/auth/profile', updateData, config);
+            const { data } = await axios.put(`${import.meta.env.VITE_API_URL || 'http://localhost:3000/api'}/auth/profile`, updateData, config);
 
             // Update local storage
             localStorage.setItem('user', JSON.stringify(data));

@@ -31,7 +31,7 @@ export default function AboutPage() {
                     <div className="space-y-6">
                         <h2 className="text-3xl font-bold">Our Story</h2>
                         <p className="text-gray-400 leading-relaxed">
-                            Founded in 2024, LeatherCAD began with a simple question: Why is customizing luxury leather goods so difficult online?
+                            Founded in 2025, LeatherCAD began with a simple question: Why is customizing luxury leather goods so difficult online?
                         </p>
                         <p className="text-gray-400 leading-relaxed">
                             We set out to build a platform that gives artisans the power of industrial CAD tools with the simplicity of a consumer app. Today, we empower thousands of creators to bring their visions to life instantly.

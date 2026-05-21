@@ -23,7 +23,7 @@ export default function UserDashboard() {
             const token = localStorage.getItem('token');
             const config = token ? { headers: { Authorization: `Bearer ${token}` } } : {};
 
-            const response = await axios.get('http://localhost:3000/api/designs', config);
+            const response = await axios.get(`${import.meta.env.VITE_API_URL || 'http://localhost:3000/api'}/designs`, config);
             setDesigns(Array.isArray(response.data) ? response.data : []);
             setLoading(false);
         } catch (error) {

@@ -1,0 +1,347 @@
+================================================================================
+              LEATHERCAD — COMPLETE DEPLOYMENT GUIDE
+================================================================================
+  Project:  LeatherCAD (MERN Stack)
+  GitHub:   https://github.com/KAILASH-C12/LeatherCAD.git
+  Date:     May 2026
+================================================================================
+
+This file tracks EVERYTHING that was set up, changed, and configured for
+containerizing and deploying LeatherCAD to AWS EKS. Refer to this file
+whenever you need to understand what was done and in what order.
+
+
+================================================================================
+ TABLE OF CONTENTS
+================================================================================
+
+  1. PROJECT STRUCTURE (what files were created)
+  2. PHASE 1: DOCKERIZATION (what changed and why)
+  3. PHASE 2: TERRAFORM — AWS INFRASTRUCTURE
+  4. PHASE 3: KUBERNETES MANIFESTS
+  5. PHASE 4: JENKINS CI/CD PIPELINE
+  6. PHASE 5: OBSERVABILITY (Prometheus + Grafana)
+  7. STEP-BY-STEP DEPLOY COMMANDS
+  8. TROUBLESHOOTING
+
+
+================================================================================
+ 1. PROJECT STRUCTURE — NEW FILES CREATED
+================================================================================
+
+LeatherCAD/
+│
+├── server/
+│   └── Dockerfile              ← Backend Docker image (Node.js Alpine)
+│
+├── Dockerfile.client            ← Frontend Docker image (multi-stage: Vite → Nginx)
+├── nginx.conf                   ← Nginx config for SPA routing (replaces Vercel rewrites)
+├── docker-compose.yml           ← Local dev stack (backend + frontend containers)
+├── .dockerignore                ← Files excluded from Docker builds
+├── Jenkinsfile                  ← CI/CD pipeline (build → test → push → deploy)
+│
+├── infra/
+│   └── terraform/
+│       ├── main.tf              ← AWS provider + Terraform settings
+│       ├── variables.tf         ← Input variables (region, cluster size, etc.)
+│       ├── terraform.tfvars     ← YOUR actual values (gitignored!)
+│       ├── vpc.tf               ← VPC + subnets + NAT gateway + routing
+│       ├── iam.tf               ← IAM roles for EKS cluster and nodes
+│       ├── eks.tf               ← EKS cluster + managed node group
+│       ├── ecr.tf               ← ECR repos (frontend + backend) + lifecycle policy
+│       └── outputs.tf           ← Outputs (cluster endpoint, ECR URLs, etc.)
+│
+├── k8s/
+│   ├── namespace.yaml           ← "leathercad" namespace
+│   ├── ingress.yaml             ← ALB Ingress (routes / → frontend, /api → backend)
+│   ├── servicemonitor.yaml      ← Prometheus scrape config
+│   ├── backend/
+│   │   ├── deployment.yaml      ← Backend pods (2 replicas, health checks)
+│   │   ├── service.yaml         ← ClusterIP service on port 3000
+│   │   ├── hpa.yaml             ← Auto-scale 2→10 pods on CPU >70%
+│   │   └── secrets.yaml         ← Template for MONGO_URI, JWT_SECRET, etc.
+│   └── frontend/
+│       ├── deployment.yaml      ← Frontend pods (2 replicas, Nginx)
+│       ├── service.yaml         ← ClusterIP service on port 80
+│       └── hpa.yaml             ← Auto-scale 2→6 pods on CPU >70%
+│
+└── DEPLOYMENT_GUIDE.txt         ← THIS FILE (you're reading it!)
+
+
+================================================================================
+ 2. PHASE 1: DOCKERIZATION — WHAT CHANGED
+================================================================================
+
+PROBLEM: 9 frontend files had hardcoded "http://localhost:3000/api" URLs.
+         These break in any non-local environment (Docker, EKS, etc.).
+
+FIX: All files now use:  import.meta.env.VITE_API_URL || 'http://localhost:3000/api'
+     This reads from VITE_API_URL env var at build time, falls back to localhost for dev.
+
+FILES MODIFIED:
+  ✅ src/utils/api.js              — baseURL now uses VITE_API_URL
+  ✅ src/store/AuthStore.js        — API_URL now uses VITE_API_URL
+  ✅ src/store/CartStore.js        — API_URL now uses VITE_API_URL
+  ✅ src/pages/UserDashboard.jsx   — axios.get designs call
+  ✅ src/pages/SettingsPage.jsx    — axios.put profile call
+  ✅ src/pages/OrdersPage.jsx      — axios.get orders call
+  ✅ src/pages/DesignerDashboard.jsx — 2 axios calls (get designs, delete design)
+  ✅ src/pages/Customizer.jsx      — 3 axios calls (AI, products, designs)
+  ✅ src/pages/CheckoutPage.jsx    — axios.post order call
+
+FILES CREATED:
+  ✅ server/Dockerfile             — Node 20 Alpine, npm ci --omit=dev, port 3000
+  ✅ Dockerfile.client             — Stage 1: npm ci + vite build, Stage 2: nginx:alpine
+  ✅ nginx.conf                    — SPA routing, gzip, asset caching
+  ✅ docker-compose.yml            — backend:3000 + frontend:8080
+  ✅ .dockerignore                 — excludes node_modules, dist, .git, .env
+
+FILES MODIFIED:
+  ✅ .gitignore                    — Added .env, terraform state, Docker overrides
+
+
+HOW TO TEST LOCALLY:
+  1. Make sure Docker Desktop is running
+  2. Run:  docker-compose up --build
+  3. Frontend:  http://localhost:8080
+  4. Backend:   http://localhost:3000
+  5. Stop:      docker-compose down
+
+
+================================================================================
+ 3. PHASE 2: TERRAFORM — AWS INFRASTRUCTURE
+================================================================================
+
+WHAT GETS CREATED ON AWS:
+
+  Resource                    | Details
+  ----------------------------|------------------------------------------
+  VPC                         | 10.0.0.0/16 CIDR block
+  Public Subnet 1             | 10.0.0.0/24  (AZ 1) — for ALB
+  Public Subnet 2             | 10.0.1.0/24  (AZ 2) — for ALB
+  Private Subnet 1            | 10.0.10.0/24 (AZ 1) — for EKS nodes
+  Private Subnet 2            | 10.0.11.0/24 (AZ 2) — for EKS nodes
+  Internet Gateway            | Public internet access for ALB
+  NAT Gateway                 | Private subnet → internet (for image pulls)
+  EKS Cluster                 | v1.29, named "leathercad-eks"
+  Node Group                  | t3.small × 2 nodes (scales 1→4)
+  ECR: leathercad-frontend    | Private Docker registry for frontend images
+  ECR: leathercad-backend     | Private Docker registry for backend images
+  IAM Roles                   | Cluster role + Node role (least privilege)
+
+ESTIMATED COST:
+  EKS Control Plane:  ~$75/month (flat fee)
+  2× t3.small nodes:  ~$30/month
+  NAT Gateway:        ~$35/month
+  ECR Storage:        ~$1/month
+  ALB:                ~$20/month
+  TOTAL:              ~$160/month (dev environment)
+
+HOW TO RUN:
+  1. Install Terraform: https://developer.hashicorp.com/terraform/install
+  2. Install AWS CLI:   https://aws.amazon.com/cli/
+  3. Configure AWS:     aws configure  (enter your Access Key, Secret, region)
+  4. Run:
+       cd infra/terraform
+       terraform init           # Download providers
+       terraform plan           # Preview what will be created
+       terraform apply          # Create everything (takes ~15 min)
+  5. Configure kubectl:
+       aws eks update-kubeconfig --region ap-south-1 --name leathercad-eks
+       kubectl get nodes        # Verify nodes are Ready
+
+
+================================================================================
+ 4. PHASE 3: KUBERNETES MANIFESTS
+================================================================================
+
+WHAT GETS DEPLOYED:
+
+  Component          | Type         | Replicas | Port  | Notes
+  -------------------|-------------|----------|-------|---------------------------
+  backend            | Deployment   | 2        | 3000  | Express API server
+  backend-service    | ClusterIP    | —        | 3000  | Internal routing
+  backend-hpa        | HPA          | 2→10     | —     | CPU >70% triggers scale
+  frontend           | Deployment   | 2        | 80    | Nginx serving React
+  frontend-service   | ClusterIP    | —        | 80    | Internal routing
+  frontend-hpa       | HPA          | 2→6      | —     | CPU >70% triggers scale
+  ingress            | ALB Ingress  | —        | 80/443| Routes / and /api
+
+ROUTING:
+  https://your-alb-dns.com/          → frontend-service → React SPA
+  https://your-alb-dns.com/api/*     → backend-service  → Express API
+
+BEFORE DEPLOYING — YOU MUST DO:
+  1. Replace <AWS_ACCOUNT_ID> and <REGION> in deployment.yaml files
+     with your actual values from `terraform output`
+  2. Fill in secrets:
+     kubectl create secret generic backend-secrets \
+       --namespace leathercad \
+       --from-literal=MONGO_URI='mongodb+srv://...' \
+       --from-literal=JWT_SECRET='your-secret' \
+       --from-literal=GEMINI_API_KEY='your-key' \
+       --from-literal=VITE_CLERK_PUBLISHABLE_KEY='your-clerk-key'
+
+HOW TO DEPLOY:
+  kubectl apply -f k8s/namespace.yaml
+  kubectl apply -f k8s/backend/secrets.yaml   # Or use kubectl create secret above
+  kubectl apply -f k8s/backend/
+  kubectl apply -f k8s/frontend/
+  kubectl apply -f k8s/ingress.yaml
+  kubectl apply -f k8s/backend/hpa.yaml
+  kubectl apply -f k8s/frontend/hpa.yaml
+
+VERIFY:
+  kubectl get pods -n leathercad        # All pods should be Running
+  kubectl get svc -n leathercad         # Services should be listed
+  kubectl get ingress -n leathercad     # ALB DNS will appear here
+
+
+================================================================================
+ 5. PHASE 4: JENKINS CI/CD PIPELINE
+================================================================================
+
+PIPELINE STAGES:
+  1. Checkout     — Clones repo from GitHub
+  2. Test         — Installs dependencies (add npm test when you have tests)
+  3. Build Images — Builds frontend + backend Docker images IN PARALLEL
+  4. Push to ECR  — Tags with build number + commit SHA, pushes to ECR
+  5. Deploy       — kubectl set image → rolling update on EKS
+
+TRIGGER: GitHub webhook on push to 'main' branch
+
+SETUP STEPS:
+  1. Install Jenkins on an EC2 instance (or use GitHub Actions as alternative)
+  2. Install plugins: Pipeline, Docker Pipeline, AWS Credentials
+  3. Add credentials:
+     - AWS_ACCOUNT_ID (as environment variable)
+     - VITE_CLERK_PUBLISHABLE_KEY (as secret text)
+  4. Create pipeline job → point to GitHub repo → select Jenkinsfile
+  5. Set up GitHub webhook: https://your-jenkins-url/github-webhook/
+
+
+================================================================================
+ 6. PHASE 5: OBSERVABILITY (Prometheus + Grafana)
+================================================================================
+
+INSTALL PROMETHEUS + GRAFANA (one command):
+  helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+  helm repo update
+  helm install kube-prometheus-stack prometheus-community/kube-prometheus-stack \
+    --namespace monitoring --create-namespace \
+    --set prometheus.prometheusSpec.serviceMonitorSelectorNilUsesHelmValues=false
+
+APPLY SERVICE MONITOR:
+  kubectl apply -f k8s/servicemonitor.yaml
+
+ACCESS GRAFANA:
+  kubectl port-forward svc/kube-prometheus-stack-grafana 3000:80 -n monitoring
+  Open: http://localhost:3000
+  Login: admin / prom-operator
+
+ADD TO BACKEND (for custom metrics):
+  npm install prom-client
+  Then add to server.js:
+    import client from 'prom-client';
+    const register = new client.Registry();
+    client.collectDefaultMetrics({ register });
+    app.get('/metrics', async (req, res) => {
+      res.set('Content-Type', register.contentType);
+      res.end(await register.metrics());
+    });
+
+USEFUL GRAFANA DASHBOARDS (import by ID):
+  - 315:  Kubernetes Cluster Overview
+  - 6417: Pod-level Metrics
+  - 1860: Node Exporter Full
+
+
+================================================================================
+ 7. STEP-BY-STEP DEPLOY COMMANDS (FULL SEQUENCE)
+================================================================================
+
+# ---- Step 1: Test locally with Docker ----
+docker-compose up --build
+# Visit http://localhost:8080 (frontend) and http://localhost:3000 (backend)
+docker-compose down
+
+# ---- Step 2: Provision AWS infrastructure ----
+cd infra/terraform
+terraform init
+terraform plan
+terraform apply
+# Save the outputs! You'll need ECR URLs and cluster name.
+
+# ---- Step 3: Configure kubectl ----
+aws eks update-kubeconfig --region ap-south-1 --name leathercad-eks
+kubectl get nodes
+
+# ---- Step 4: Push Docker images to ECR ----
+aws ecr get-login-password --region ap-south-1 | docker login --username AWS --password-stdin <YOUR_ECR_URL>
+
+# Build and push backend
+docker build -f server/Dockerfile -t <ECR_BACKEND_URL>:v1 .
+docker push <ECR_BACKEND_URL>:v1
+
+# Build and push frontend  
+docker build -f Dockerfile.client --build-arg VITE_API_URL=/api -t <ECR_FRONTEND_URL>:v1 .
+docker push <ECR_FRONTEND_URL>:v1
+
+# ---- Step 5: Deploy to Kubernetes ----
+# First, update the image URLs in k8s/backend/deployment.yaml and k8s/frontend/deployment.yaml
+kubectl apply -f k8s/namespace.yaml
+kubectl create secret generic backend-secrets --namespace leathercad \
+  --from-literal=MONGO_URI='your-uri' \
+  --from-literal=JWT_SECRET='your-secret' \
+  --from-literal=GEMINI_API_KEY='your-key'
+kubectl apply -f k8s/backend/
+kubectl apply -f k8s/frontend/
+kubectl apply -f k8s/ingress.yaml
+
+# ---- Step 6: Verify ----
+kubectl get pods -n leathercad
+kubectl get ingress -n leathercad    # Get ALB URL here
+
+# ---- Step 7: Install monitoring ----
+helm install kube-prometheus-stack prometheus-community/kube-prometheus-stack \
+  --namespace monitoring --create-namespace
+kubectl apply -f k8s/servicemonitor.yaml
+
+
+================================================================================
+ 8. TROUBLESHOOTING
+================================================================================
+
+PROBLEM: Pods stuck in CrashLoopBackOff
+  → kubectl logs <pod-name> -n leathercad
+  → Usually means env vars are missing or MongoDB URI is wrong
+
+PROBLEM: ImagePullBackOff
+  → kubectl describe pod <pod-name> -n leathercad
+  → Check if EKS nodes have ECR read permission (IAM role)
+  → Verify the image URL in deployment.yaml matches your ECR repo
+
+PROBLEM: ALB not creating
+  → Make sure AWS Load Balancer Controller is installed:
+    helm install aws-load-balancer-controller eks/aws-load-balancer-controller \
+      --namespace kube-system --set clusterName=leathercad-eks
+
+PROBLEM: Frontend can't reach backend
+  → Check VITE_API_URL was set correctly during docker build
+  → For EKS: VITE_API_URL should be "/api" (relative path)
+  → The Ingress routes /api/* to the backend service
+
+PROBLEM: terraform destroy hanging
+  → Delete the EKS node group first: terraform destroy -target=aws_eks_node_group.main
+  → Then destroy the rest: terraform destroy
+
+USEFUL COMMANDS:
+  kubectl get all -n leathercad              # See everything
+  kubectl describe pod <name> -n leathercad  # Detailed pod info
+  kubectl logs <name> -n leathercad -f       # Stream logs
+  kubectl exec -it <name> -n leathercad -- sh  # Shell into pod
+  kubectl rollout undo deployment/backend -n leathercad  # Rollback
+
+================================================================================
+                         END OF DEPLOYMENT GUIDE
+================================================================================

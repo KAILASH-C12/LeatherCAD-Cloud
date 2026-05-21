@@ -1,0 +1,314 @@
+# ==============================================================================
+# Prometheus Configuration — ConfigMap
+# ==============================================================================
+# Purpose : Central Prometheus configuration including scrape targets and
+#           alerting rules for the LeatherCAD monitoring stack.
+#
+# Usage   : kubectl apply -f k8s/monitoring/prometheus-config.yaml
+#
+# Scrape Targets:
+#   1. kubernetes-pods       — Auto-discovers pods with prometheus.io/scrape
+#   2. kubernetes-services   — Auto-discovers annotated services
+#   3. leathercad-backend    — Dedicated job for backend metrics on port 3000
+#   4. kubernetes-nodes      — Node-level metrics via kubelet
+#
+# Alert Rules:
+#   - HighErrorRate              (>5% 5xx errors for 5 min)
+#   - HighLatency                (>1s avg response for 10 min)
+#   - PodCrashLooping            (>3 restarts in 15 min)
+#   - HighMemoryUsage            (>85% for 10 min)
+#   - HighCPUUsage               (>80% for 10 min)
+#   - DeploymentReplicasMismatch (desired != available for 5 min)
+# ==============================================================================
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-config
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: prometheus
+    app.kubernetes.io/component: server
+    app.kubernetes.io/part-of: leathercad
+data:
+  # --------------------------------------------------------------------------
+  # prometheus.yml — Main Prometheus configuration
+  # --------------------------------------------------------------------------
+  prometheus.yml: |
+    # Global settings applied to all scrape jobs unless overridden
+    global:
+      scrape_interval: 15s          # How often to scrape targets
+      evaluation_interval: 15s      # How often to evaluate alerting rules
+      scrape_timeout: 10s           # Timeout per scrape request
+
+    # Point Prometheus at the AlertManager instance
+    alerting:
+      alertmanagers:
+        - static_configs:
+            - targets:
+                - alertmanager-service.monitoring.svc.cluster.local:9093
+
+    # Load alerting rules from the file(s) below
+    rule_files:
+      - /etc/prometheus/alert-rules.yml
+
+    # ========================================================================
+    # Scrape Configurations
+    # ========================================================================
+    scrape_configs:
+
+      # ----------------------------------------------------------------------
+      # Job 1: Kubernetes Pods (annotation-based auto-discovery)
+      # ----------------------------------------------------------------------
+      # Discovers pods annotated with:
+      #   prometheus.io/scrape: "true"
+      #   prometheus.io/port:   "<port>"       (optional, defaults to pod port)
+      #   prometheus.io/path:   "<path>"       (optional, defaults to /metrics)
+      # ----------------------------------------------------------------------
+      - job_name: kubernetes-pods
+        kubernetes_sd_configs:
+          - role: pod
+        relabel_configs:
+          # Only scrape pods that have prometheus.io/scrape = "true"
+          - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
+            action: keep
+            regex: "true"
+
+          # Override the metrics path if prometheus.io/path is set
+          - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_path]
+            action: replace
+            target_label: __metrics_path__
+            regex: (.+)
+
+          # Override the scrape port if prometheus.io/port is set
+          - source_labels:
+              - __address__
+              - __meta_kubernetes_pod_annotation_prometheus_io_port
+            action: replace
+            regex: ([^:]+)(?::\d+)?;(\d+)
+            replacement: $1:$2
+            target_label: __address__
+
+          # Attach useful metadata labels
+          - source_labels: [__meta_kubernetes_namespace]
+            action: replace
+            target_label: kubernetes_namespace
+
+          - source_labels: [__meta_kubernetes_pod_name]
+            action: replace
+            target_label: kubernetes_pod_name
+
+          - source_labels: [__meta_kubernetes_pod_label_app]
+            action: replace
+            target_label: app
+
+      # ----------------------------------------------------------------------
+      # Job 2: Kubernetes Services (annotation-based auto-discovery)
+      # ----------------------------------------------------------------------
+      - job_name: kubernetes-services
+        kubernetes_sd_configs:
+          - role: service
+        relabel_configs:
+          # Only scrape services annotated with prometheus.io/scrape = "true"
+          - source_labels: [__meta_kubernetes_service_annotation_prometheus_io_scrape]
+            action: keep
+            regex: "true"
+
+          # Override the metrics path if annotation is present
+          - source_labels: [__meta_kubernetes_service_annotation_prometheus_io_path]
+            action: replace
+            target_label: __metrics_path__
+            regex: (.+)
+
+          # Override the scrape port if annotation is present
+          - source_labels:
+              - __address__
+              - __meta_kubernetes_service_annotation_prometheus_io_port
+            action: replace
+            regex: ([^:]+)(?::\d+)?;(\d+)
+            replacement: $1:$2
+            target_label: __address__
+
+          # Attach useful metadata labels
+          - source_labels: [__meta_kubernetes_namespace]
+            action: replace
+            target_label: kubernetes_namespace
+
+          - source_labels: [__meta_kubernetes_service_name]
+            action: replace
+            target_label: kubernetes_service_name
+
+      # ----------------------------------------------------------------------
+      # Job 3: LeatherCAD Backend — Dedicated scrape target
+      # ----------------------------------------------------------------------
+      # Directly targets the backend service on port 3000 at /metrics.
+      # This ensures metrics collection even if annotations are missing.
+      # ----------------------------------------------------------------------
+      - job_name: leathercad-backend
+        metrics_path: /metrics
+        scrape_interval: 15s
+        static_configs:
+          - targets:
+              - backend-service.leathercad.svc.cluster.local:3000
+            labels:
+              app: leathercad-backend
+              environment: production
+
+      # ----------------------------------------------------------------------
+      # Job 4: Kubernetes Nodes (kubelet metrics)
+      # ----------------------------------------------------------------------
+      - job_name: kubernetes-nodes
+        kubernetes_sd_configs:
+          - role: node
+        relabel_configs:
+          # Use the default kubelet HTTP port
+          - action: labelmap
+            regex: __meta_kubernetes_node_label_(.+)
+
+          - source_labels: [__meta_kubernetes_node_name]
+            action: replace
+            target_label: kubernetes_node_name
+
+  # --------------------------------------------------------------------------
+  # alert-rules.yml — Alerting rules for LeatherCAD
+  # --------------------------------------------------------------------------
+  alert-rules.yml: |
+    groups:
+      # ====================================================================
+      # Group: LeatherCAD Application Alerts
+      # ====================================================================
+      - name: leathercad-application-alerts
+        rules:
+
+          # ----------------------------------------------------------------
+          # HighErrorRate
+          # Fires when more than 5% of HTTP responses are 5xx errors
+          # over a 5-minute window.
+          # ----------------------------------------------------------------
+          - alert: HighErrorRate
+            expr: |
+              (
+                sum(rate(http_request_duration_seconds_count{code=~"5.."}[5m])) by (job)
+                /
+                sum(rate(http_request_duration_seconds_count[5m])) by (job)
+              ) * 100 > 5
+            for: 5m
+            labels:
+              severity: critical
+              team: backend
+            annotations:
+              summary: "High 5xx error rate detected ({{ $labels.job }})"
+              description: >-
+                More than 5% of requests are returning 5xx status codes
+                on job {{ $labels.job }}.
+                Current error rate: {{ $value | printf "%.2f" }}%.
+
+          # ----------------------------------------------------------------
+          # HighLatency
+          # Fires when the average HTTP response time exceeds 1 second
+          # for 10 minutes.
+          # ----------------------------------------------------------------
+          - alert: HighLatency
+            expr: |
+              (
+                sum(rate(http_request_duration_seconds_sum[5m])) by (job)
+                /
+                sum(rate(http_request_duration_seconds_count[5m])) by (job)
+              ) > 1
+            for: 10m
+            labels:
+              severity: warning
+              team: backend
+            annotations:
+              summary: "High average latency detected ({{ $labels.job }})"
+              description: >-
+                Average response time is above 1 second on job {{ $labels.job }}.
+                Current average: {{ $value | printf "%.3f" }}s.
+
+      # ====================================================================
+      # Group: Kubernetes Infrastructure Alerts
+      # ====================================================================
+      - name: leathercad-infrastructure-alerts
+        rules:
+
+          # ----------------------------------------------------------------
+          # PodCrashLooping
+          # Fires when a pod has restarted more than 3 times in 15 minutes.
+          # ----------------------------------------------------------------
+          - alert: PodCrashLooping
+            expr: |
+              increase(kube_pod_container_status_restarts_total[15m]) > 3
+            for: 0m
+            labels:
+              severity: critical
+              team: platform
+            annotations:
+              summary: "Pod crash-looping ({{ $labels.namespace }}/{{ $labels.pod }})"
+              description: >-
+                Pod {{ $labels.namespace }}/{{ $labels.pod }} has restarted
+                {{ $value | printf "%.0f" }} times in the last 15 minutes.
+
+          # ----------------------------------------------------------------
+          # HighMemoryUsage
+          # Fires when container memory usage exceeds 85% of its limit
+          # for 10 minutes.
+          # ----------------------------------------------------------------
+          - alert: HighMemoryUsage
+            expr: |
+              (
+                container_memory_working_set_bytes{container!="", container!="POD"}
+                /
+                container_spec_memory_limit_bytes{container!="", container!="POD"}
+              ) * 100 > 85
+            for: 10m
+            labels:
+              severity: warning
+              team: platform
+            annotations:
+              summary: "High memory usage ({{ $labels.namespace }}/{{ $labels.pod }})"
+              description: >-
+                Container {{ $labels.container }} in pod
+                {{ $labels.namespace }}/{{ $labels.pod }} is using
+                {{ $value | printf "%.1f" }}% of its memory limit.
+
+          # ----------------------------------------------------------------
+          # HighCPUUsage
+          # Fires when container CPU usage exceeds 80% of its limit
+          # for 10 minutes.
+          # ----------------------------------------------------------------
+          - alert: HighCPUUsage
+            expr: |
+              (
+                sum(rate(container_cpu_usage_seconds_total{container!="", container!="POD"}[5m])) by (namespace, pod, container)
+                /
+                sum(container_spec_cpu_quota{container!="", container!="POD"} / container_spec_cpu_period{container!="", container!="POD"}) by (namespace, pod, container)
+              ) * 100 > 80
+            for: 10m
+            labels:
+              severity: warning
+              team: platform
+            annotations:
+              summary: "High CPU usage ({{ $labels.namespace }}/{{ $labels.pod }})"
+              description: >-
+                Container {{ $labels.container }} in pod
+                {{ $labels.namespace }}/{{ $labels.pod }} is using
+                {{ $value | printf "%.1f" }}% of its CPU limit.
+
+          # ----------------------------------------------------------------
+          # DeploymentReplicasMismatch
+          # Fires when desired replicas != available replicas for 5 minutes.
+          # ----------------------------------------------------------------
+          - alert: DeploymentReplicasMismatch
+            expr: |
+              kube_deployment_spec_replicas
+              !=
+              kube_deployment_status_replicas_available
+            for: 5m
+            labels:
+              severity: warning
+              team: platform
+            annotations:
+              summary: "Deployment replicas mismatch ({{ $labels.namespace }}/{{ $labels.deployment }})"
+              description: >-
+                Deployment {{ $labels.namespace }}/{{ $labels.deployment }} has
+                {{ $value }} desired replicas but not all are available.
+                This may indicate scheduling issues or failed pods.

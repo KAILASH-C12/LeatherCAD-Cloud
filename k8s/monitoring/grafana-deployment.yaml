@@ -1,0 +1,159 @@
+# ==============================================================================
+# Grafana Deployment
+# ==============================================================================
+# Purpose : Runs the Grafana visualization platform pre-configured with a
+#           Prometheus datasource and the LeatherCAD monitoring dashboard.
+#
+# Usage   : kubectl apply -f k8s/monitoring/grafana-deployment.yaml
+#
+# Prerequisites:
+#   - monitoring namespace                       (namespace.yaml)
+#   - grafana-datasource-config ConfigMap        (grafana-datasource-configmap.yaml)
+#   - grafana-dashboards-config ConfigMap        (grafana-dashboards-configmap.yaml)
+#
+# Volumes:
+#   - grafana-datasource-provisioning  → /etc/grafana/provisioning/datasources
+#   - grafana-dashboard-provisioning   → /etc/grafana/provisioning/dashboards
+#   - grafana-dashboards               → /var/lib/grafana/dashboards
+#   - grafana-storage                  → /var/lib/grafana (emptyDir)
+#
+# Default Credentials:
+#   Username: admin
+#   Password: leathercad123
+#   ⚠️  Change these in production via Kubernetes Secrets!
+#
+# Health Checks:
+#   - Readiness & Liveness via GET /api/health on port 3000
+# ==============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grafana
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: grafana
+    app.kubernetes.io/component: visualization
+    app.kubernetes.io/part-of: leathercad
+    app.kubernetes.io/version: "10.4.0"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: grafana
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: grafana
+        app.kubernetes.io/name: grafana
+        app.kubernetes.io/component: visualization
+        app.kubernetes.io/part-of: leathercad
+    spec:
+      # -- Run as Grafana's default UID for security --
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 472
+        fsGroup: 472
+
+      containers:
+        - name: grafana
+          image: grafana/grafana:10.4.0
+          imagePullPolicy: IfNotPresent
+
+          # -- Admin credentials --
+          # ⚠️  In production, use a Secret instead of plain env vars
+          env:
+            - name: GF_SECURITY_ADMIN_USER
+              value: "admin"
+            - name: GF_SECURITY_ADMIN_PASSWORD
+              value: "leathercad123"
+            # Disable anonymous access
+            - name: GF_AUTH_ANONYMOUS_ENABLED
+              value: "false"
+            # Allow provisioned dashboards to be edited in the UI
+            - name: GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH
+              value: "/var/lib/grafana/dashboards/leathercad-dashboard.json"
+
+          ports:
+            - name: http
+              containerPort: 3000
+              protocol: TCP
+
+          # -- Resource management --
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "300m"
+              memory: "256Mi"
+
+          # -- Health probes --
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 3000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: 3000
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 5
+
+          # -- Volume mounts --
+          volumeMounts:
+            # Datasource provisioning (Prometheus)
+            - name: grafana-datasource-provisioning
+              mountPath: /etc/grafana/provisioning/datasources
+              readOnly: true
+
+            # Dashboard provider config
+            - name: grafana-dashboard-provisioning
+              mountPath: /etc/grafana/provisioning/dashboards
+              readOnly: true
+
+            # Actual dashboard JSON files
+            - name: grafana-dashboards
+              mountPath: /var/lib/grafana/dashboards
+              readOnly: true
+
+            # Grafana internal storage (plugins, sessions, etc.)
+            - name: grafana-storage
+              mountPath: /var/lib/grafana
+
+      volumes:
+        # Datasource YAML from ConfigMap
+        - name: grafana-datasource-provisioning
+          configMap:
+            name: grafana-datasource-config
+            items:
+              - key: datasource.yaml
+                path: datasource.yaml
+
+        # Dashboard provider YAML from ConfigMap
+        - name: grafana-dashboard-provisioning
+          configMap:
+            name: grafana-dashboards-config
+            items:
+              - key: dashboards.yaml
+                path: dashboards.yaml
+
+        # Dashboard JSON files from ConfigMap
+        - name: grafana-dashboards
+          configMap:
+            name: grafana-dashboards-config
+            items:
+              - key: leathercad-dashboard.json
+                path: leathercad-dashboard.json
+
+        # EmptyDir for Grafana internal data
+        - name: grafana-storage
+          emptyDir: {}
