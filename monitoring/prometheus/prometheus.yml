@@ -1,0 +1,25 @@
+# ==============================================
+# Prometheus Configuration for LeatherCAD
+# ==============================================
+# Scrapes backend /metrics endpoint every 15s
+# ==============================================
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  # ---- Prometheus self-monitoring ----
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # ---- LeatherCAD Backend ----
+  - job_name: 'leathercad-backend'
+    metrics_path: '/metrics'
+    scrape_interval: 10s
+    static_configs:
+      - targets: ['backend:3000']
+        labels:
+          app: 'leathercad'
+          service: 'backend'

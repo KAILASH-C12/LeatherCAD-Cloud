@@ -1,0 +1,16 @@
+# ==============================================
+# Grafana Dashboard Provisioning
+# ==============================================
+
+apiVersion: 1
+
+providers:
+  - name: 'LeatherCAD Dashboards'
+    orgId: 1
+    folder: 'LeatherCAD'
+    type: file
+    disableDeletion: false
+    editable: true
+    options:
+      path: /var/lib/grafana/dashboards
+      foldersFromFilesStructure: false
